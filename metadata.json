@@ -1,0 +1,6 @@
+{
+  "name": "SteuerPilot DE",
+  "description": "Persönliche Einkommensteuererklärung und Steuerverwaltung für Deutschland",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

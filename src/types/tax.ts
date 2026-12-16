@@ -1,0 +1,114 @@
+export type TaxYear = '2024' | '2025' | '2026';
+
+export interface PersonalInfo {
+  firstName: string;
+  lastName: string;
+  taxId: string; // Steuer-ID (11 Ziffern)
+  birthDate: string;
+  maritalStatus: 'single' | 'married' | 'divorced' | 'widowed';
+  denomination: string; // z.B. katholisch, evangelisch, keine
+  street: string;
+  houseNumber: string;
+  postalCode: string;
+  city: string;
+  iban: string;
+  bic: string;
+  bankName: string;
+  hasChildren: boolean;
+  childrenCount: number;
+  children: Array<{
+    id: string;
+    firstName: string;
+    lastName: string;
+    birthDate: string;
+    taxId: string;
+  }>;
+}
+
+export interface IncomeData {
+  grossSalary: number; // Bruttoarbeitslohn (Lohnsteuerbescheinigung Nr. 3)
+  wageTax: number; // Einbehaltene Lohnsteuer (Nr. 4)
+  solidaritySurcharge: number; // Solidaritätszuschlag (Nr. 5)
+  churchTax: number; // Kirchensteuer (Nr. 6)
+  otherIncome: number; // z.B. Nebeneinkünfte, Vermietung
+  capitalGains: number; // Kapitalerträge
+}
+
+export interface ExpensesData {
+  commuteKilometers: number; // Entfernung Wohnung - Arbeitsstätte (km)
+  commuteDays: number; // Arbeitstage pro Jahr (z.B. 220)
+  usePublicTransit: boolean; // Öffentliche Verkehrsmittel genutzt?
+  publicTransitCost: number; // Kosten ÖPNV pro Jahr
+  homeOfficeDays: number; // Tage im Homeoffice (max. 210 Tage * 6€ = 1260€)
+  workEquipmentCost: number; // Arbeitsmittel (PC, Software, Fachliteratur)
+  applicationCosts: number; // Bewerbungskosten
+  trainingCosts: number; // Fortbildungskosten
+  professionalAssociationDues: number; // Gewerkschaftsbeiträge / Berufsverbände
+}
+
+export interface InsuranceData {
+  healthInsuranceSelf: number; // Gesetzliche oder private Krankenversicherung (Basisabsicherung)
+  careInsuranceSelf: number; // Pflegeversicherung
+  unemploymentInsurance: number; // Arbeitslosenversicherung
+  pensionInsurance: number; // Gesetzliche Rentenversicherung / Rürup
+  liabilityInsurance: number; // Haftpflichtversicherung
+  disabilityInsurance: number; // Berufsunfähigkeitsversicherung (BU)
+  riesterContributions: number; // Riester-Rente Sparbeiträge
+}
+
+export interface HouseholdData {
+  handymanCosts: number; // Handwerkerleistungen (Lohnkosten nach § 35a EStG)
+  handymanMaterialCosts: number; // Materialkosten (nicht absetzbar)
+  householdServicesCosts: number; // Haushaltsnahe Dienstleistungen (z.B. Putzfee, Gartenpflege)
+  childcareCosts: number; // Kinderbetreuungskosten (Kiga, Tagesmutter)
+}
+
+export interface ExtraordinaryData {
+  medicalExpenses: number; // Krankheitskosten (Zuzahlungen, Brille, Zahnarzt)
+  disabilityAllowances: number; // Behindertenpauschbetrag
+  nursingCareCosts: number; // Pflegekosten für Angehörige
+}
+
+export interface TaxDocument {
+  id: string;
+  taxYear: TaxYear;
+  title: string;
+  category: 'bruttoLohn' | 'lohnsteuer' | 'vorsorge' | 'handwerker' | 'aussergewoehnlich' | 'sonstige';
+  fileName: string;
+  fileSize: string;
+  uploadDate: string;
+  mimeType: string;
+  imageBase64?: string;
+  extractedData?: {
+    amount?: number;
+    date?: string;
+    partnerOrCompany?: string;
+    description?: string;
+  };
+  confidence?: number;
+  taxNotes?: string;
+  status: 'neu' | 'geprüft' | 'übernommen';
+}
+
+export interface YearTaxData {
+  personalInfo: PersonalInfo;
+  income: IncomeData;
+  expenses: ExpensesData;
+  insurance: InsuranceData;
+  household: HouseholdData;
+  extraordinary: ExtraordinaryData;
+  documents: TaxDocument[];
+  lastModified: string;
+  status: 'in_bearbeitung' | 'fertiggestellt' | 'eingereicht';
+}
+
+export type AllTaxData = Record<TaxYear, YearTaxData>;
+
+export interface FieldExplanation {
+  title: string;
+  needed: string;
+  whereToFind: string;
+  whyNeeded: string;
+  taxImpact: string;
+  docRecommendation: string;
+}
