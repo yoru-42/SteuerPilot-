@@ -29,16 +29,32 @@ async function startServer() {
 
       const ai = new GoogleGenAI({ apiKey });
 
-      const prompt = `Analysiere dieses Steuerdokument (${fileName}, Kategorie: ${category}) für die deutsche Einkommensteuererklärung.
+      const prompt = `Analysiere dieses Steuerdokument (${fileName}) für die deutsche Einkommensteuererklärung.
+Erkenne automatisch den Dokumenttyp aus einer der folgenden Kategorien:
+- lohnsteuerbescheinigung (Lohnsteuerbescheinigung)
+- gehaltsabrechnung (Gehaltsabrechnung)
+- rente (Rentenbescheid / Rentenbescheinigung)
+- krankenversicherung (Krankenversicherungsnachweis)
+- pflegeversicherung (Pflegeversicherungsnachweis)
+- rentenversicherung (Rentenversicherung / Rürup)
+- haftpflicht (Haftpflicht- oder Versicherungsnachweis)
+- spende (Spendenbescheinigung / Zuwendungsbestätigung)
+- handwerker (Handwerkerrechnung nach § 35a EStG)
+- haushaltsnahe (Haushaltsnahe Dienstleistungen)
+- fahrtkosten (Fahrtkosten, ÖPNV, Mobilität)
+- aussergewoehnlich (Krankheitskosten, außergewöhnliche Belastungen)
+- sonstige (Sonstige steuerliche Belege)
+
 Extrahiere relevante Daten in folgendem JSON-Format (strikt valides JSON, keine Markdown-Codeblöcke um das JSON herum, nur reines JSON):
 {
   "documentTitle": "Kurzer prägnanter Titel des Dokuments",
-  "detectedCategory": "bruttoLohn | lohnsteuer | vorsorge | handwerker | aussergewoehnlich | sonstige",
+  "detectedCategory": "lohnsteuerbescheinigung | gehaltsabrechnung | rente | krankenversicherung | pflegeversicherung | rentenversicherung | haftpflicht | spende | handwerker | haushaltsnahe | fahrtkosten | aussergewoehnlich | sonstige",
   "extractedData": {
     "amount": 0.0,
     "date": "JJJJ-MM-TT",
-    "partnerOrCompany": "Name des Ausstellers/Arbeitgebers/Unternehmens",
-    "description": "Zusammenfassung des Inhalts für die Steuererklärung"
+    "partnerOrCompany": "Name des Ausstellers / Unternehmens",
+    "description": "Zusammenfassung des Inhalts",
+    "targetField": "income.grossSalary | income.wageTax | insurance.healthInsuranceSelf | insurance.careInsuranceSelf | insurance.pensionInsurance | insurance.liabilityInsurance | household.handymanCosts | household.householdServicesCosts | extraordinary.medicalExpenses | expenses.trainingCosts | income.otherIncome"
   },
   "confidence": 0.95,
   "taxNotes": "Kurzer Hinweis zur steuerlichen Relevanz nach deutschem Recht."

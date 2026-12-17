@@ -69,11 +69,26 @@ export interface ExtraordinaryData {
   nursingCareCosts: number; // Pflegekosten für Angehörige
 }
 
+export type DocumentCategory = 
+  | 'lohnsteuerbescheinigung'
+  | 'gehaltsabrechnung'
+  | 'rente'
+  | 'krankenversicherung'
+  | 'pflegeversicherung'
+  | 'rentenversicherung'
+  | 'haftpflicht'
+  | 'spende'
+  | 'handwerker'
+  | 'haushaltsnahe'
+  | 'fahrtkosten'
+  | 'aussergewoehnlich'
+  | 'sonstige';
+
 export interface TaxDocument {
   id: string;
   taxYear: TaxYear;
   title: string;
-  category: 'bruttoLohn' | 'lohnsteuer' | 'vorsorge' | 'handwerker' | 'aussergewoehnlich' | 'sonstige';
+  category: DocumentCategory;
   fileName: string;
   fileSize: string;
   uploadDate: string;
@@ -84,6 +99,7 @@ export interface TaxDocument {
     date?: string;
     partnerOrCompany?: string;
     description?: string;
+    targetField?: string; // e.g. 'income.grossSalary', 'insurance.healthInsuranceSelf', etc.
   };
   confidence?: number;
   taxNotes?: string;
