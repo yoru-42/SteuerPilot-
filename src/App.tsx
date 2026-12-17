@@ -54,10 +54,19 @@ export default function App() {
   });
   const [newYearInput, setNewYearInput] = useState<string>('2025');
 
-  // Save to localStorage whenever taxData changes
+  // Save to localStorage whenever taxData changes (excluding heavy base64 images to prevent QuotaExceededError)
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(taxData));
+      const lightData = JSON.parse(JSON.stringify(taxData));
+      Object.keys(lightData).forEach(year => {
+        if (lightData[year]?.documents) {
+          lightData[year].documents = lightData[year].documents.map((doc: any) => {
+            const { imageBase64, ...rest } = doc;
+            return rest;
+          });
+        }
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lightData));
     } catch (e) {
       console.error('Failed to save local tax data', e);
     }

@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { TaxYear, AllTaxData } from '../../types/tax';
-import { Settings, Download, Upload, RefreshCw, Shield, Database, CheckCircle2 } from 'lucide-react';
+import { Settings, Download, Upload, RefreshCw, Shield, Database, Folder, HardDrive } from 'lucide-react';
 
 interface Props {
   selectedYear: TaxYear;
@@ -18,18 +18,72 @@ export default function SettingsSection({
   onResetData
 }: Props) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [storageInfo, setStorageInfo] = useState<{
+    appDataPath?: string;
+    databasePath?: string;
+    documentsPath?: string;
+    backupsPath?: string;
+    status?: string;
+  }>({});
+
+  useEffect(() => {
+    fetch('/api/storage/info')
+      .then(res => res.json())
+      .then(data => setStorageInfo(data))
+      .catch(err => console.error('Failed to fetch storage info', err));
+  }, []);
 
   return (
     <div className="p-8 space-y-8 animate-fadeIn max-w-4xl mx-auto">
       <div>
         <div className="inline-flex items-center space-x-2 px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-semibold mb-2">
           <Settings className="w-3.5 h-3.5" />
-          <span>System & Speicher</span>
+          <span>System & Lokaler Speicher</span>
         </div>
-        <h2 className="text-2xl font-black text-slate-900">Einstellungen & Datensicherheit</h2>
+        <h2 className="text-2xl font-black text-slate-900">Einstellungen & Speicherort</h2>
         <p className="text-xs text-slate-500 mt-1">
-          Alle Daten werden ausschließlich lokal auf Ihrem Computer gespeichert. Es erfolgt keine automatische Übertragung an externe Server.
+          Steuerdaten und Belege werden standardmäßig sicher lokal auf Ihrem Computer im Windows-Benutzerprofil gespeichert.
         </p>
+      </div>
+
+      {/* Local AppData Windows Storage Info */}
+      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-6">
+        <h3 className="text-base font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
+          <HardDrive className="w-5 h-5 text-blue-600" />
+          <span>Lokaler Windows-Speicherort (%LOCALAPPDATA%\SteuerPilot\)</span>
+        </h3>
+
+        <div className="space-y-4 text-xs text-slate-600">
+          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/60 space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="font-semibold text-slate-700">Hauptverzeichnis (AppData):</span>
+              <code className="bg-slate-200/70 px-2 py-1 rounded text-slate-800 font-mono text-[11px]">
+                {storageInfo.appDataPath || 'local_appdata\\SteuerPilot'}
+              </code>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-semibold text-slate-700">Datenbank (SQLite / JSON):</span>
+              <code className="bg-slate-200/70 px-2 py-1 rounded text-slate-800 font-mono text-[11px]">
+                {storageInfo.databasePath || 'Database\\steuerpilot_data.json'}
+              </code>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-semibold text-slate-700">Dokumentenordner:</span>
+              <code className="bg-slate-200/70 px-2 py-1 rounded text-slate-800 font-mono text-[11px]">
+                {storageInfo.documentsPath || 'Documents\\'}
+              </code>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-semibold text-slate-700">Sicherungen (Backups):</span>
+              <code className="bg-slate-200/70 px-2 py-1 rounded text-slate-800 font-mono text-[11px]">
+                {storageInfo.backupsPath || 'Backups\\'}
+              </code>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Diese Ordnerstruktur ist für die native Windows-Desktop-Version (Electron / Tauri / C# WPF) vorbereitet. Keine Cloud-Übertragung ohne Ihr Einverständnis.
+          </p>
+        </div>
       </div>
 
       {/* Datensicherheit Info */}
@@ -38,9 +92,9 @@ export default function SettingsSection({
           <Shield className="w-6 h-6" />
         </div>
         <div className="space-y-1">
-          <h3 className="font-bold text-emerald-900 text-base">Lokale Datenspeicherung garantiert</h3>
+          <h3 className="font-bold text-emerald-900 text-base">Vollständiger Datenschutz</h3>
           <p className="text-xs text-emerald-700 leading-relaxed">
-            SteuerPilot DE speichert Ihre sensiblen Steuerdaten im lokalen Speicher Ihres Browsers / Windows-Anwendungskontexts. Sie haben die volle Kontrolle über Ihre Backups.
+            Ihre Steuerdaten verbleiben auf Ihrem Rechner. Externe KI-Analysen (Gemini OCR) werden nur dann durchgeführt, wenn Sie dem vorher ausdrücklich zustimmen.
           </p>
         </div>
       </div>
