@@ -1,18 +1,16 @@
 import React, { useState } from 'react';
-import { TaxYear, YearTaxData, FieldSourceInfo } from '../../types/tax';
+import { TaxYear, YearTaxData } from '../../types/tax';
 import { NavTab } from '../Navbar';
+import { calculateWerbungskosten } from '../../utils/taxCalculations';
 import { 
   Calculator, 
   FileText, 
-  User, 
   Filter, 
   Search, 
-  ExternalLink, 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle,
-  Tag,
-  ArrowRight
+  ArrowRight,
+  Sparkles,
+  HelpCircle,
+  Tag
 } from 'lucide-react';
 
 interface Props {
@@ -28,12 +26,16 @@ interface TaxItemDef {
   categoryKey: string;
   amount: number;
   sectionTab: NavTab;
+  detailNote?: string;
 }
 
 export default function NumbersOverviewSection({ selectedYear, yearData, onNavigate }: Props) {
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [filterOrigin, setFilterOrigin] = useState<string>('all'); // 'all' | 'manuell' | 'dokument' | 'unverified'
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Calculate detailed Werbungskosten
+  const wk = calculateWerbungskosten(yearData.expenses, selectedYear, yearData.income.grossSalary);
 
   // Gather all tax items across categories
   const items: TaxItemDef[] = [
@@ -47,12 +49,57 @@ export default function NumbersOverviewSection({ selectedYear, yearData, onNavig
     { fieldKey: 'income.solidaritySurcharge', label: 'Solidaritätszuschlag', category: 'Einbehaltene Steuern', categoryKey: 'taxes', amount: yearData.income.solidaritySurcharge, sectionTab: 'income' },
     { fieldKey: 'income.churchTax', label: 'Kirchensteuer', category: 'Einbehaltene Steuern', categoryKey: 'taxes', amount: yearData.income.churchTax, sectionTab: 'income' },
 
-    // Werbungskosten
-    { fieldKey: 'expenses.commuteKilometers', label: 'Entfernung zur Arbeit (Entfernungspauschale km)', category: 'Werbungskosten', categoryKey: 'expenses', amount: yearData.expenses.commuteKilometers, sectionTab: 'expenses' },
-    { fieldKey: 'expenses.homeOfficeDays', label: 'Homeoffice-Tage', category: 'Werbungskosten', categoryKey: 'expenses', amount: yearData.expenses.homeOfficeDays, sectionTab: 'expenses' },
-    { fieldKey: 'expenses.workEquipmentCost', label: 'Arbeitsmittel (PC, Software, Bücher)', category: 'Werbungskosten', categoryKey: 'expenses', amount: yearData.expenses.workEquipmentCost, sectionTab: 'expenses' },
-    { fieldKey: 'expenses.trainingCosts', label: 'Fortbildungskosten & Seminare', category: 'Werbungskosten', categoryKey: 'expenses', amount: yearData.expenses.trainingCosts, sectionTab: 'expenses' },
-    { fieldKey: 'expenses.professionalAssociationDues', label: 'Gewerkschaftsbeiträge / Berufsverbände', category: 'Werbungskosten', categoryKey: 'expenses', amount: yearData.expenses.professionalAssociationDues, sectionTab: 'expenses' },
+    // Werbungskosten (Tatsächliche Einzelpositionen in Euro)
+    { 
+      fieldKey: 'expenses.commuteKilometers', 
+      label: 'Entfernungspauschale (Weg zur Arbeit)', 
+      category: 'Werbungskosten', 
+      categoryKey: 'expenses', 
+      amount: wk.commuteCost, 
+      sectionTab: 'expenses',
+      detailNote: `${yearData.expenses.commuteKilometers || 0} km einfache Fahrt × ${yearData.expenses.commuteDays || 0} Arbeitstage`
+    },
+    { 
+      fieldKey: 'expenses.homeOfficeDays', 
+      label: 'Homeoffice-Pauschale', 
+      category: 'Werbungskosten', 
+      categoryKey: 'expenses', 
+      amount: wk.homeOfficeCost, 
+      sectionTab: 'expenses',
+      detailNote: `${yearData.expenses.homeOfficeDays || 0} Tage × 6,00 € (max. 1.260 €)`
+    },
+    { 
+      fieldKey: 'expenses.workEquipmentCost', 
+      label: 'Arbeitsmittel (PC, Software, Bücher)', 
+      category: 'Werbungskosten', 
+      categoryKey: 'expenses', 
+      amount: wk.workEquipmentCost, 
+      sectionTab: 'expenses' 
+    },
+    { 
+      fieldKey: 'expenses.trainingCosts', 
+      label: 'Fortbildungskosten & Seminare', 
+      category: 'Werbungskosten', 
+      categoryKey: 'expenses', 
+      amount: wk.trainingCosts, 
+      sectionTab: 'expenses' 
+    },
+    { 
+      fieldKey: 'expenses.professionalAssociationDues', 
+      label: 'Gewerkschaftsbeiträge / Berufsverbände', 
+      category: 'Werbungskosten', 
+      categoryKey: 'expenses', 
+      amount: wk.professionalAssociationDues, 
+      sectionTab: 'expenses' 
+    },
+    { 
+      fieldKey: 'expenses.applicationCosts', 
+      label: 'Bewerbungskosten', 
+      category: 'Werbungskosten', 
+      categoryKey: 'expenses', 
+      amount: wk.applicationCosts, 
+      sectionTab: 'expenses' 
+    },
 
     // Versicherungen und Vorsorgeaufwendungen
     { fieldKey: 'insurance.healthInsuranceSelf', label: 'Krankenversicherung (Basisabsicherung)', category: 'Versicherungen & Vorsorge', categoryKey: 'insurance', amount: yearData.insurance.healthInsuranceSelf, sectionTab: 'insurance' },
@@ -168,16 +215,63 @@ export default function NumbersOverviewSection({ selectedYear, yearData, onNavig
           </div>
         ) : (
           Object.entries(categoriesMap).map(([categoryName, catItems]) => {
-            const categorySubtotal = catItems.reduce((sum, item) => sum + item.amount, 0);
+            const isWerbungskosten = categoryName === 'Werbungskosten';
+            const categorySubtotal = isWerbungskosten 
+              ? wk.totalActual 
+              : catItems.reduce((sum, item) => sum + item.amount, 0);
 
             return (
               <div key={categoryName} className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
                   <h3 className="text-base font-bold text-slate-900">{categoryName}</h3>
                   <span className="text-xs font-bold px-3 py-1 bg-blue-50 text-blue-700 rounded-xl">
-                    Zwischensumme: {categorySubtotal.toLocaleString('de-DE')} €
+                    {isWerbungskosten ? 'Tatsächliche Kosten (Summe):' : 'Zwischensumme:'} {categorySubtotal.toLocaleString('de-DE')} €
                   </span>
                 </div>
+
+                {/* Requirement 7: Dedicated Werbungskosten Calculation Box in Numbers Overview */}
+                {isWerbungskosten && (
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100/80 rounded-2xl p-4 text-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-blue-900 flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-blue-600" />
+                        Günstigerprüfung & Gesetzlicher Pauschbetrag ({selectedYear})
+                      </span>
+                      <span className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
+                        wk.usedPauschbetrag ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
+                      }`}>
+                        {wk.usedPauschbetrag ? 'Pauschbetrag wird angesetzt' : 'Tatsächliche Kosten greifen'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                      <div className="bg-white/80 p-3 rounded-xl border border-blue-100/60">
+                        <span className="text-slate-500 block text-[11px]">Tatsächliche Kosten</span>
+                        <span className="text-base font-bold text-slate-800">
+                          +{wk.totalActual.toLocaleString('de-DE')} €
+                        </span>
+                      </div>
+                      <div className="bg-white/80 p-3 rounded-xl border border-blue-100/60">
+                        <span className="text-slate-500 block text-[11px]">Gesetzlicher Pauschbetrag</span>
+                        <span className="text-base font-bold text-slate-800">
+                          {wk.pauschbetrag.toLocaleString('de-DE')} €
+                        </span>
+                      </div>
+                      <div className="bg-white/90 p-3 rounded-xl border border-indigo-200">
+                        <span className="text-indigo-700 font-semibold block text-[11px]">Berücksichtigter Abzug</span>
+                        <span className="text-base font-black text-rose-600">
+                          -{wk.effectiveDeduction.toLocaleString('de-DE')} €
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-slate-600">
+                      {wk.usedPauschbetrag
+                        ? `Ihre tatsächlichen Kosten (${wk.totalActual.toLocaleString('de-DE')} €) liegen unter dem gesetzlichen Pauschbetrag (${wk.pauschbetrag.toLocaleString('de-DE')} €). Das Finanzamt zieht automatisch den vollen Pauschbetrag ab.`
+                        : `Ihre tatsächlichen Kosten (${wk.totalActual.toLocaleString('de-DE')} €) übersteigen den Pauschbetrag (${wk.pauschbetrag.toLocaleString('de-DE')} €) und werden in voller Höhe als Werbungskosten berücksichtigt.`}
+                    </p>
+                  </div>
+                )}
 
                 <div className="space-y-3">
                   {catItems.map((item) => {
@@ -193,7 +287,7 @@ export default function NumbersOverviewSection({ selectedYear, yearData, onNavig
                         className="p-4 rounded-2xl border border-slate-100 hover:border-blue-200 transition bg-slate-50/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
                       >
                         <div className="space-y-1">
-                          <div className="flex items-center space-x-2">
+                          <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                             <span className="font-bold text-slate-800 text-sm">{item.label}</span>
                             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase ${
                               sourceType === 'dokument' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-200 text-slate-700'
@@ -206,6 +300,11 @@ export default function NumbersOverviewSection({ selectedYear, yearData, onNavig
                               {status === 'übernommen' ? 'geprüft & übernommen' : item.amount > 0 ? 'erfasst' : 'offen'}
                             </span>
                           </div>
+                          {item.detailNote && (
+                            <p className="text-xs text-blue-700 font-medium">
+                              ℹ️ {item.detailNote}
+                            </p>
+                          )}
                           <p className="text-xs text-slate-500">
                             Steuerjahr: <strong>{selectedYear}</strong> • Erfasst am: {captureDate} • Feld-ID: <code>{item.fieldKey}</code>
                           </p>

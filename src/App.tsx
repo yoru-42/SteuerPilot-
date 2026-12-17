@@ -241,6 +241,7 @@ export default function App() {
               data={yearData}
               onChange={handleUpdateYearData}
               onShowExplanation={setCurrentExplanation}
+              selectedYear={selectedYear}
             />
           )}
 

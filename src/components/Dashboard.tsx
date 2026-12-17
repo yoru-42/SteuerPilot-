@@ -13,6 +13,8 @@ import {
   PieChart
 } from 'lucide-react';
 
+import { calculateWerbungskosten } from '../utils/taxCalculations';
+
 interface Props {
   selectedYear: TaxYear;
   yearData: YearTaxData;
@@ -26,20 +28,19 @@ export default function Dashboard({ selectedYear, yearData, onNavigate }: Props)
 
   if (yearData.personalInfo.taxId) filledCount++;
   if (yearData.income.grossSalary > 0) filledCount++;
-  if (yearData.expenses.commuteKilometers > 0) filledCount++;
+  if (yearData.expenses.commuteKilometers > 0 || yearData.expenses.workEquipmentCost > 0 || yearData.expenses.homeOfficeDays > 0) filledCount++;
   if (yearData.insurance.healthInsuranceSelf > 0) filledCount++;
   if (yearData.household.handymanCosts > 0 || yearData.household.householdServicesCosts > 0) filledCount++;
   if (yearData.documents.length > 0) filledCount++;
 
   const progressPercent = Math.round((filledCount / totalSections) * 100);
 
-  // Approximate tax estimate
+  // Approximate tax estimate (using correct Werbungskosten rules without double deductions)
   const income = yearData.income.grossSalary + yearData.income.otherIncome;
+  const wk = calculateWerbungskosten(yearData.expenses, selectedYear, yearData.income.grossSalary);
+
   const totalDeductions = 
-    1230 + // Arbeitnehmer-Pauschbetrag
-    (yearData.expenses.commuteKilometers * yearData.expenses.commuteDays * 0.3) +
-    yearData.expenses.homeOfficeDays * 6 +
-    yearData.expenses.workEquipmentCost +
+    wk.effectiveDeduction +
     yearData.insurance.healthInsuranceSelf +
     yearData.insurance.careInsuranceSelf +
     yearData.insurance.pensionInsurance +

@@ -1,5 +1,6 @@
 import React from 'react';
 import { TaxYear, YearTaxData } from '../../types/tax';
+import { calculateWerbungskosten } from '../../utils/taxCalculations';
 import { Calculator, CheckCircle2, TrendingUp, Shield, Euro, FileText } from 'lucide-react';
 
 interface Props {
@@ -15,12 +16,8 @@ export default function TaxOverviewSection({ selectedYear, yearData }: Props) {
 
   const grossIncome = inc.grossSalary + inc.otherIncome + inc.capitalGains;
 
-  // Werbungskosten calculation
-  const defaultWerbungskostenPauschale = 1230;
-  const commuteCost = exp.commuteKilometers * exp.commuteDays * 0.3;
-  const homeOfficeCost = exp.homeOfficeDays * 6;
-  const calculatedWerbungskosten = commuteCost + homeOfficeCost + exp.workEquipmentCost + exp.trainingCosts + exp.professionalAssociationDues;
-  const actualWerbungskosten = Math.max(defaultWerbungskostenPauschale, calculatedWerbungskosten);
+  // Korrekte Werbungskosten-Berechnung (Günstigerprüfung, keine Doppelabzüge, jahrabhängiger Pauschbetrag)
+  const wk = calculateWerbungskosten(exp, selectedYear, inc.grossSalary);
 
   // Vorsorgeaufwendungen
   const totalVorsorge = ins.healthInsuranceSelf + ins.careInsuranceSelf + ins.pensionInsurance;
@@ -30,8 +27,8 @@ export default function TaxOverviewSection({ selectedYear, yearData }: Props) {
   const householdBonus = Math.round(house.householdServicesCosts * 0.2);
   const totalTaxBonuses = handymanBonus + householdBonus;
 
-  // Taxable income
-  const taxableIncome = Math.max(0, grossIncome - actualWerbungskosten - totalVorsorge);
+  // Zu versteuerndes Einkommen: Einnahmen abzüglich berücksichtigter Werbungskosten und Vorsorge
+  const taxableIncome = Math.max(0, grossIncome - wk.effectiveDeduction - totalVorsorge);
 
   // Progressive Tax Estimation (simplified German income tax formula § 32a EStG)
   const grundfreibetrag = selectedYear === '2024' ? 11604 : 11784;
@@ -101,11 +98,17 @@ export default function TaxOverviewSection({ selectedYear, yearData }: Props) {
           <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
             <div>
               <span className="font-medium block">Werbungskosten (Abgezogen)</span>
-              <span className="text-xs text-slate-400">
-                {calculatedWerbungskosten > defaultWerbungskostenPauschale ? 'Tatsächliche Werbungskosten' : 'Gesetzlicher Pauschbetrag (1.230 €)'}
+              <span className="text-xs text-slate-500">
+                {wk.effectiveDeduction === 0 
+                  ? 'Keine Werbungskosten wirksam (kein Arbeitslohn)'
+                  : wk.usedPauschbetrag 
+                  ? `Gesetzlicher Pauschbetrag (${wk.pauschbetrag.toLocaleString('de-DE')} €) – tatsächliche Kosten (${wk.totalActual.toLocaleString('de-DE')} €) liegen darunter`
+                  : `Tatsächliche Werbungskosten (${wk.totalActual.toLocaleString('de-DE')} €) – übersteigen den Pauschbetrag (${wk.pauschbetrag.toLocaleString('de-DE')} €)`}
               </span>
             </div>
-            <span className="font-bold text-rose-600">-{actualWerbungskosten.toLocaleString('de-DE')} €</span>
+            <span className="font-bold text-rose-600">
+              {wk.effectiveDeduction > 0 ? `-${wk.effectiveDeduction.toLocaleString('de-DE')} €` : '0 €'}
+            </span>
           </div>
 
           <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
