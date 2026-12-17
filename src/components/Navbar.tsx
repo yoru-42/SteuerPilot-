@@ -23,6 +23,7 @@ export type NavTab =
   | 'extraordinary' 
   | 'documents' 
   | 'overview' 
+  | 'numbers-overview'
   | 'settings';
 
 interface Props {
@@ -42,6 +43,7 @@ export default function Navbar({ activeTab, onSelectTab, documentCount }: Props)
     { id: 'extraordinary', label: 'Außergewöhnliche Belastungen', icon: <HeartPulse className="w-5 h-5" /> },
     { id: 'documents', label: 'Dokumentenverwaltung', icon: <FolderOpen className="w-5 h-5" />, badge: documentCount },
     { id: 'overview', label: 'Steuerübersicht', icon: <Calculator className="w-5 h-5" /> },
+    { id: 'numbers-overview', label: 'Zahlenübersicht', icon: <Calculator className="w-5 h-5" /> },
     { id: 'settings', label: 'Einstellungen', icon: <Settings className="w-5 h-5" /> },
   ];
 

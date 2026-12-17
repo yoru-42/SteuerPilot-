@@ -106,6 +106,26 @@ export interface TaxDocument {
   status: 'neu' | 'geprüft' | 'übernommen';
 }
 
+export interface FieldSourceInfo {
+  fieldKey: string; // e.g. 'income.grossSalary'
+  category: string;
+  label: string;
+  amount: number;
+  sourceType: 'manuell' | 'dokument';
+  documentId?: string;
+  documentName?: string;
+  fundstelle?: string;
+  captureDate: string;
+  status: 'neu' | 'geprüft' | 'übernommen';
+  lastModified: string;
+  history?: Array<{
+    oldAmount: number;
+    newAmount: number;
+    timestamp: string;
+    changedBy: string;
+  }>;
+}
+
 export interface YearTaxData {
   personalInfo: PersonalInfo;
   income: IncomeData;
@@ -114,6 +134,7 @@ export interface YearTaxData {
   household: HouseholdData;
   extraordinary: ExtraordinaryData;
   documents: TaxDocument[];
+  sources?: Record<string, FieldSourceInfo>;
   lastModified: string;
   status: 'in_bearbeitung' | 'fertiggestellt' | 'eingereicht';
 }

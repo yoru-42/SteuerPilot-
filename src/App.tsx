@@ -12,6 +12,7 @@ import HouseholdSection from './components/sections/Household';
 import ExtraordinarySection from './components/sections/Extraordinary';
 import DocumentsSection from './components/sections/Documents';
 import TaxOverviewSection from './components/sections/TaxOverview';
+import NumbersOverviewSection from './components/sections/NumbersOverview';
 import SettingsSection from './components/sections/Settings';
 import ExplanationModal from './components/ExplanationModal';
 import { Plus, Calendar } from 'lucide-react';
@@ -279,6 +280,14 @@ export default function App() {
             <TaxOverviewSection
               selectedYear={selectedYear}
               yearData={yearData}
+            />
+          )}
+
+          {activeTab === 'numbers-overview' && (
+            <NumbersOverviewSection
+              selectedYear={selectedYear}
+              yearData={yearData}
+              onNavigate={setActiveTab}
             />
           )}
 

@@ -60,6 +60,7 @@ export function createEmptyYearData(): YearTaxData {
       nursingCareCosts: 0
     },
     documents: [],
+    sources: {},
     lastModified: new Date().toISOString(),
     status: 'in_bearbeitung'
   };
