@@ -1,182 +1,21 @@
-import { AllTaxData, FieldExplanation } from '../types/tax';
+import { YearTaxData, FieldExplanation } from '../types/tax';
 
-export const initialTaxData: AllTaxData = {
-  '2024': {
+export function createEmptyYearData(): YearTaxData {
+  return {
     personalInfo: {
-      firstName: 'Max',
-      lastName: 'Mustermann',
-      taxId: '11 223 344 556',
-      birthDate: '1985-06-15',
+      firstName: '',
+      lastName: '',
+      taxId: '',
+      birthDate: '',
       maritalStatus: 'single',
-      denomination: 'ev',
-      street: 'Musterstraße',
-      houseNumber: '42',
-      postalCode: '10115',
-      city: 'Berlin',
-      iban: 'DE89 3704 0044 0532 0130 00',
-      bic: 'BYLADEM1001',
-      bankName: 'Deutsche Bank Berlin',
-      hasChildren: false,
-      childrenCount: 0,
-      children: []
-    },
-    income: {
-      grossSalary: 48500,
-      wageTax: 8400,
-      solidaritySurcharge: 0,
-      churchTax: 0,
-      otherIncome: 500,
-      capitalGains: 0
-    },
-    expenses: {
-      commuteKilometers: 18,
-      commuteDays: 220,
-      usePublicTransit: false,
-      publicTransitCost: 0,
-      homeOfficeDays: 120,
-      workEquipmentCost: 450,
-      applicationCosts: 0,
-      trainingCosts: 250,
-      professionalAssociationDues: 120
-    },
-    insurance: {
-      healthInsuranceSelf: 4200,
-      careInsuranceSelf: 950,
-      unemploymentInsurance: 600,
-      pensionInsurance: 5200,
-      liabilityInsurance: 150,
-      disabilityInsurance: 480,
-      riesterContributions: 0
-    },
-    household: {
-      handymanCosts: 1200,
-      handymanMaterialCosts: 400,
-      householdServicesCosts: 600,
-      childcareCosts: 0
-    },
-    extraordinary: {
-      medicalExpenses: 350,
-      disabilityAllowances: 0,
-      nursingCareCosts: 0
-    },
-    documents: [
-      {
-        id: 'doc-1',
-        taxYear: '2024',
-        title: 'Lohnsteuerbescheinigung 2024',
-        category: 'bruttoLohn',
-        fileName: 'lohnsteuerbescheinigung_2024.pdf',
-        fileSize: '1.2 MB',
-        uploadDate: '2025-01-15',
-        mimeType: 'application/pdf',
-        status: 'geprüft',
-        extractedData: {
-          amount: 48500,
-          date: '2024-12-31',
-          partnerOrCompany: 'Tech Solutions GmbH',
-          description: 'Bruttoarbeitslohn laut Nummer 3'
-        },
-        taxNotes: 'Grundlage für die Besteuerung des Arbeitseinkommens.'
-      },
-      {
-        id: 'doc-2',
-        taxYear: '2024',
-        title: 'Handwerkerrechnung Badsanierung',
-        category: 'handwerker',
-        fileName: 'rechnung_handwerker_bad.pdf',
-        fileSize: '2.4 MB',
-        uploadDate: '2025-02-10',
-        mimeType: 'application/pdf',
-        status: 'übernommen',
-        extractedData: {
-          amount: 1200,
-          date: '2024-09-14',
-          partnerOrCompany: 'Müller Sanitär GmbH',
-          description: 'Lohnkosten für Handwerkerleistung (20% absetzbar)'
-        },
-        taxNotes: '20% von 1.200 € = 240 € direkte Steuerermäßigung nach § 35a EStG.'
-      }
-    ],
-    lastModified: '2025-02-15T10:30:00Z',
-    status: 'in_bearbeitung'
-  },
-  '2025': {
-    personalInfo: {
-      firstName: 'Max',
-      lastName: 'Mustermann',
-      taxId: '11 223 344 556',
-      birthDate: '1985-06-15',
-      maritalStatus: 'single',
-      denomination: 'ev',
-      street: 'Musterstraße',
-      houseNumber: '42',
-      postalCode: '10115',
-      city: 'Berlin',
-      iban: 'DE89 3704 0044 0532 0130 00',
-      bic: 'BYLADEM1001',
-      bankName: 'Deutsche Bank Berlin',
-      hasChildren: false,
-      childrenCount: 0,
-      children: []
-    },
-    income: {
-      grossSalary: 51000,
-      wageTax: 9200,
-      solidaritySurcharge: 0,
-      churchTax: 0,
-      otherIncome: 0,
-      capitalGains: 0
-    },
-    expenses: {
-      commuteKilometers: 18,
-      commuteDays: 220,
-      usePublicTransit: false,
-      publicTransitCost: 0,
-      homeOfficeDays: 100,
-      workEquipmentCost: 300,
-      applicationCosts: 0,
-      trainingCosts: 0,
-      professionalAssociationDues: 120
-    },
-    insurance: {
-      healthInsuranceSelf: 4500,
-      careInsuranceSelf: 1020,
-      unemploymentInsurance: 630,
-      pensionInsurance: 5500,
-      liabilityInsurance: 150,
-      disabilityInsurance: 480,
-      riesterContributions: 0
-    },
-    household: {
-      handymanCosts: 0,
-      handymanMaterialCosts: 0,
-      householdServicesCosts: 0,
-      childcareCosts: 0
-    },
-    extraordinary: {
-      medicalExpenses: 0,
-      disabilityAllowances: 0,
-      nursingCareCosts: 0
-    },
-    documents: [],
-    lastModified: '2026-01-10T14:20:00Z',
-    status: 'in_bearbeitung'
-  },
-  '2026': {
-    personalInfo: {
-      firstName: 'Max',
-      lastName: 'Mustermann',
-      taxId: '11 223 344 556',
-      birthDate: '1985-06-15',
-      maritalStatus: 'single',
-      denomination: 'ev',
-      street: 'Musterstraße',
-      houseNumber: '42',
-      postalCode: '10115',
-      city: 'Berlin',
-      iban: 'DE89 3704 0044 0532 0130 00',
-      bic: 'BYLADEM1001',
-      bankName: 'Deutsche Bank Berlin',
+      denomination: 'none',
+      street: '',
+      houseNumber: '',
+      postalCode: '',
+      city: '',
+      iban: '',
+      bic: '',
+      bankName: '',
       hasChildren: false,
       childrenCount: 0,
       children: []
@@ -190,7 +29,7 @@ export const initialTaxData: AllTaxData = {
       capitalGains: 0
     },
     expenses: {
-      commuteKilometers: 18,
+      commuteKilometers: 0,
       commuteDays: 0,
       usePublicTransit: false,
       publicTransitCost: 0,
@@ -221,10 +60,10 @@ export const initialTaxData: AllTaxData = {
       nursingCareCosts: 0
     },
     documents: [],
-    lastModified: '2026-03-01T08:00:00Z',
+    lastModified: new Date().toISOString(),
     status: 'in_bearbeitung'
-  }
-};
+  };
+}
 
 export const fieldExplanations: Record<string, FieldExplanation> = {
   grossSalary: {
