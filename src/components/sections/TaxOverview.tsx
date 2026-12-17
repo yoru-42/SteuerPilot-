@@ -44,6 +44,9 @@ export default function TaxOverviewSection({ selectedYear, yearData }: Props) {
   const alreadyPaidTax = inc.wageTax;
   const estimatedRefund = Math.max(0, alreadyPaidTax - finalTaxBurden);
 
+  const certCount = (yearData.annualTaxCertificates || []).length;
+  const slipCount = (yearData.monthlyPayslips || []).length;
+
   return (
     <div className="p-8 space-y-8 animate-fadeIn max-w-4xl mx-auto">
       <div>
@@ -91,7 +94,18 @@ export default function TaxOverviewSection({ selectedYear, yearData }: Props) {
 
         <div className="space-y-4 text-sm text-slate-700">
           <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
-            <span className="font-medium">Gesamteinnahmen (Bruttoarbeitslohn + Nebenverdienst)</span>
+            <div>
+              <span className="font-medium block">Gesamteinnahmen (Bruttoarbeitslohn + Nebenverdienst)</span>
+              {certCount > 0 ? (
+                <span className="text-xs text-slate-500">
+                  {certCount} Lohnsteuerbescheinigung{certCount > 1 ? 'en' : ''} (maßgebliche Jahreswerte)
+                </span>
+              ) : slipCount > 0 ? (
+                <span className="text-xs text-slate-500">
+                  Vorläufige Summe aus {slipCount} Monatsabrechnung{slipCount > 1 ? 'en' : ''}
+                </span>
+              ) : null}
+            </div>
             <span className="font-bold text-slate-900">+{grossIncome.toLocaleString('de-DE')} €</span>
           </div>
 

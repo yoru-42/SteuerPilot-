@@ -62,6 +62,8 @@ export function createEmptyYearData(): YearTaxData {
     documents: [],
     sources: {},
     entries: [],
+    monthlyPayslips: [],
+    annualTaxCertificates: [],
     lastModified: new Date().toISOString(),
     status: 'in_bearbeitung'
   };

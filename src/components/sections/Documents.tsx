@@ -1,5 +1,15 @@
 import React, { useState, useRef } from 'react';
-import { TaxYear, YearTaxData, TaxDocument, DocumentCategory, TaxEntry, TaxEntryCategory } from '../../types/tax';
+import { 
+  TaxYear, 
+  YearTaxData, 
+  TaxDocument, 
+  DocumentCategory, 
+  TaxEntry, 
+  TaxEntryCategory,
+  MonthlyPayslip,
+  AnnualWageTaxCertificate
+} from '../../types/tax';
+import { calculateAuthoritativeIncome } from '../../utils/incomeCalculations';
 import { 
   FolderOpen, 
   Upload, 
@@ -247,10 +257,92 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
     const liabilitySum = updatedEntries.filter(e => e.category === 'insuranceLiability').reduce((s, e) => s + e.amount, 0);
     const medicalSum = updatedEntries.filter(e => e.category === 'medical').reduce((s, e) => s + e.amount, 0);
 
+    // Handle Lohnsteuerbescheinigung or Gehaltsabrechnung creation/updates
+    let updatedCerts = data.annualTaxCertificates || [];
+    let updatedSlips = data.monthlyPayslips || [];
+    const employerName = doc.extractedData?.partnerOrCompany || 'Arbeitgeber';
+
+    if (doc.category === 'lohnsteuerbescheinigung' || field === 'income.grossSalary') {
+      const certIdx = updatedCerts.findIndex(c => c.documentId === doc.id || c.employer.toLowerCase() === employerName.toLowerCase());
+      if (certIdx >= 0) {
+        updatedCerts = updatedCerts.map((c, idx) => idx === certIdx ? {
+          ...c,
+          grossSalary: amount > 0 ? amount : c.grossSalary,
+          documentId: doc.id,
+          documentName: doc.fileName,
+          updatedAt: new Date().toISOString()
+        } : c);
+      } else {
+        updatedCerts = [...updatedCerts, {
+          id: `cert-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+          employer: employerName,
+          taxYear: selectedYear,
+          employmentPeriodStart: `01.01.${selectedYear}`,
+          employmentPeriodEnd: `31.12.${selectedYear}`,
+          grossSalary: amount,
+          wageTax: 0,
+          solidaritySurcharge: 0,
+          churchTax: 0,
+          socialSecurityPension: 0,
+          socialSecurityHealth: 0,
+          socialSecurityCare: 0,
+          socialSecurityUnemployment: 0,
+          documentId: doc.id,
+          documentName: doc.fileName,
+          createdAt: new Date().toISOString()
+        }];
+      }
+    } else if (doc.category === 'gehaltsabrechnung') {
+      let month = 1;
+      if (doc.extractedData?.date) {
+        const parts = doc.extractedData.date.split('-');
+        if (parts.length >= 2) {
+          const m = parseInt(parts[1], 10);
+          if (!isNaN(m) && m >= 1 && m <= 12) month = m;
+        }
+      }
+      const slipIdx = updatedSlips.findIndex(s => s.documentId === doc.id);
+      if (slipIdx >= 0) {
+        updatedSlips = updatedSlips.map((s, idx) => idx === slipIdx ? {
+          ...s,
+          grossSalary: amount > 0 ? amount : s.grossSalary,
+          documentId: doc.id,
+          documentName: doc.fileName,
+          updatedAt: new Date().toISOString()
+        } : s);
+      } else {
+        updatedSlips = [...updatedSlips, {
+          id: `slip-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+          employer: employerName,
+          month,
+          grossSalary: amount,
+          wageTax: 0,
+          solidaritySurcharge: 0,
+          churchTax: 0,
+          socialSecurityPension: 0,
+          socialSecurityHealth: 0,
+          socialSecurityCare: 0,
+          socialSecurityUnemployment: 0,
+          documentId: doc.id,
+          documentName: doc.fileName,
+          taxYear: selectedYear,
+          createdAt: new Date().toISOString()
+        }];
+      }
+    }
+
+    // Authoritative income recalculation according to user rule 4 (no double counting)
+    const auth = calculateAuthoritativeIncome(updatedCerts, updatedSlips, data.income);
+
     let updatedIncome = { ...data.income };
-    if (field === 'income.grossSalary') updatedIncome.grossSalary = amount;
-    else if (field === 'income.wageTax') updatedIncome.wageTax = amount;
-    else if (field === 'income.otherIncome') updatedIncome.otherIncome += amount;
+    if (field === 'income.otherIncome') {
+      updatedIncome.otherIncome += amount;
+    } else {
+      updatedIncome.grossSalary = auth.grossSalary;
+      updatedIncome.wageTax = auth.wageTax;
+      updatedIncome.solidaritySurcharge = auth.solidaritySurcharge;
+      updatedIncome.churchTax = auth.churchTax;
+    }
 
     const updatedExpenses = {
       ...data.expenses,
@@ -261,9 +353,9 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
 
     const updatedInsurance = {
       ...data.insurance,
-      healthInsuranceSelf: healthSum > 0 ? healthSum : data.insurance.healthInsuranceSelf,
-      careInsuranceSelf: careSum > 0 ? careSum : data.insurance.careInsuranceSelf,
-      pensionInsurance: pensionSum > 0 ? pensionSum : data.insurance.pensionInsurance,
+      healthInsuranceSelf: auth.socialSecurityHealth > 0 ? auth.socialSecurityHealth : (healthSum > 0 ? healthSum : data.insurance.healthInsuranceSelf),
+      careInsuranceSelf: auth.socialSecurityCare > 0 ? auth.socialSecurityCare : (careSum > 0 ? careSum : data.insurance.careInsuranceSelf),
+      pensionInsurance: auth.socialSecurityPension > 0 ? auth.socialSecurityPension : (pensionSum > 0 ? pensionSum : data.insurance.pensionInsurance),
       liabilityInsurance: liabilitySum > 0 ? liabilitySum : data.insurance.liabilityInsurance
     };
 
@@ -317,6 +409,8 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
       insurance: updatedInsurance,
       household: updatedHousehold,
       extraordinary: updatedExtraordinary,
+      annualTaxCertificates: updatedCerts,
+      monthlyPayslips: updatedSlips,
       documents: updatedDocs,
       sources: updatedSources,
       lastModified: new Date().toISOString()
@@ -335,10 +429,27 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
       return e;
     });
 
+    // Unlink certificates and payslips from deleted document
+    const updatedCerts = (data.annualTaxCertificates || []).map(c => {
+      if (c.documentId === id) {
+        return { ...c, documentId: undefined, documentName: undefined };
+      }
+      return c;
+    });
+
+    const updatedSlips = (data.monthlyPayslips || []).map(s => {
+      if (s.documentId === id) {
+        return { ...s, documentId: undefined, documentName: undefined };
+      }
+      return s;
+    });
+
     onChange({
       ...data,
       documents: updatedDocs,
       entries: updatedEntries,
+      annualTaxCertificates: updatedCerts,
+      monthlyPayslips: updatedSlips,
       lastModified: new Date().toISOString()
     });
   };

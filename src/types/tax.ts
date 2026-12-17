@@ -161,6 +161,52 @@ export interface TaxEntry {
   updatedAt?: string;
 }
 
+export interface MonthlyPayslip {
+  id: string;
+  employer: string;               // Arbeitgeber (z.B. Firma Muster GmbH)
+  month: number;                  // 1 = Januar bis 12 = Dezember
+  grossSalary: number;            // Bruttoarbeitslohn (€)
+  wageTax: number;                // Einbehaltene Lohnsteuer (€)
+  solidaritySurcharge: number;    // Solidaritätszuschlag (€)
+  churchTax: number;              // Kirchensteuer (€)
+  socialSecurityPension: number;  // Rentenversicherung AN-Anteil (€)
+  socialSecurityHealth: number;   // Krankenversicherung AN-Anteil (€)
+  socialSecurityCare: number;     // Pflegeversicherung AN-Anteil (€)
+  socialSecurityUnemployment: number; // Arbeitslosenversicherung AN-Anteil (€)
+  isCorrection?: boolean;         // Korrekturabrechnung?
+  correctionType?: 'replacement' | 'addition'; // Ersetzt Vormonat oder ist Nachberechnung
+  correctionNote?: string;        // Begründung der Korrektur
+  notes?: string;                 // Notizen
+  documentId?: string;            // Zugehöriges Dokument
+  documentName?: string;
+  taxYear: TaxYear;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface AnnualWageTaxCertificate {
+  id: string;
+  employer: string;               // Arbeitgeber
+  taxYear: TaxYear;               // Steuerjahr
+  employmentPeriodStart?: string; // Zeitraum von (z.B. 01.01.2025)
+  employmentPeriodEnd?: string;   // Zeitraum bis (z.B. 31.12.2025)
+  taxClass?: string;              // Steuerklasse (1 bis 6)
+  grossSalary: number;            // Zeile 3: Bruttoarbeitslohn (€)
+  wageTax: number;                // Zeile 4: Einbehaltene Lohnsteuer (€)
+  solidaritySurcharge: number;    // Zeile 5: Solidaritätszuschlag (€)
+  churchTax: number;              // Zeile 6: Kirchensteuer (€)
+  socialSecurityPension: number;  // Zeile 22a: Rentenversicherung AN (€)
+  socialSecurityHealth: number;   // Zeile 25: Krankenversicherung AN (€)
+  socialSecurityCare: number;     // Zeile 26: Soziale Pflegeversicherung AN (€)
+  socialSecurityUnemployment: number; // Zeile 27: Arbeitslosenversicherung AN (€)
+  notes?: string;
+  discrepancyNote?: string;       // Erklärung für eventuelle Abweichungen zu Monatsabrechnungen
+  documentId?: string;
+  documentName?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface YearTaxData {
   personalInfo: PersonalInfo;
   income: IncomeData;
@@ -171,6 +217,8 @@ export interface YearTaxData {
   documents: TaxDocument[];
   sources?: Record<string, FieldSourceInfo>;
   entries?: TaxEntry[];
+  monthlyPayslips?: MonthlyPayslip[];
+  annualTaxCertificates?: AnnualWageTaxCertificate[];
   lastModified: string;
   status: 'in_bearbeitung' | 'fertiggestellt' | 'eingereicht';
 }

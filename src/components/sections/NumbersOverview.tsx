@@ -38,9 +38,26 @@ export default function NumbersOverviewSection({ selectedYear, yearData, onNavig
   const wk = calculateWerbungskosten(yearData.expenses, selectedYear, yearData.income.grossSalary);
 
   // Gather all tax items across categories
+  const certCount = (yearData.annualTaxCertificates || []).length;
+  const slipCount = (yearData.monthlyPayslips || []).length;
+  let grossSalaryNote = undefined;
+  if (certCount > 0) {
+    grossSalaryNote = `${certCount} Lohnsteuerbescheinigung${certCount > 1 ? 'en' : ''} hinterlegt (maßgebliche Jahreswerte – keine Doppelzählung mit Monatsabrechnungen)`;
+  } else if (slipCount > 0) {
+    grossSalaryNote = `Vorläufige Summe aus ${slipCount} Monatsabrechnung${slipCount > 1 ? 'en' : ''}`;
+  }
+
   const items: TaxItemDef[] = [
     // Einkünfte
-    { fieldKey: 'income.grossSalary', label: 'Bruttoarbeitslohn', category: 'Einkünfte', categoryKey: 'income', amount: yearData.income.grossSalary, sectionTab: 'income' },
+    { 
+      fieldKey: 'income.grossSalary', 
+      label: 'Bruttoarbeitslohn', 
+      category: 'Einkünfte', 
+      categoryKey: 'income', 
+      amount: yearData.income.grossSalary, 
+      sectionTab: 'income',
+      detailNote: grossSalaryNote
+    },
     { fieldKey: 'income.otherIncome', label: 'Sonstige Einnahmen / Nebeneinkünfte', category: 'Einkünfte', categoryKey: 'income', amount: yearData.income.otherIncome, sectionTab: 'income' },
     { fieldKey: 'income.capitalGains', label: 'Kapitalerträge', category: 'Einkünfte', categoryKey: 'income', amount: yearData.income.capitalGains, sectionTab: 'income' },
 
