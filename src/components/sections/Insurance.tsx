@@ -1,24 +1,60 @@
 import React from 'react';
-import { YearTaxData, FieldExplanation } from '../../types/tax';
+import { YearTaxData, FieldExplanation, TaxYear, TaxEntry } from '../../types/tax';
 import InfoButton from '../InfoButton';
+import EntriesListManager from '../common/EntriesListManager';
 import { ShieldCheck, Euro, HeartPulse } from 'lucide-react';
 
 interface Props {
   data: YearTaxData;
   onChange: (updated: YearTaxData) => void;
   onShowExplanation: (exp: FieldExplanation) => void;
+  selectedYear?: TaxYear;
 }
 
-export default function InsuranceSection({ data, onChange, onShowExplanation }: Props) {
+export default function InsuranceSection({ data, onChange, onShowExplanation, selectedYear = '2024' }: Props) {
   const ins = data.insurance;
+  const entries = data.entries || [];
 
-  const updateField = (field: string, val: number) => {
+  const syncEntriesToInsurance = (updatedEntries: TaxEntry[]) => {
+    const healthSum = updatedEntries.filter(e => e.category === 'insuranceHealth' && e.isTaxDeductible !== false).reduce((s, e) => s + e.amount, 0);
+    const careSum = updatedEntries.filter(e => e.category === 'insuranceCare' && e.isTaxDeductible !== false).reduce((s, e) => s + e.amount, 0);
+    const pensionSum = updatedEntries.filter(e => e.category === 'insurancePension' && e.isTaxDeductible !== false).reduce((s, e) => s + e.amount, 0);
+    const liabilitySum = updatedEntries.filter(e => e.category === 'insuranceLiability' && e.isTaxDeductible !== false).reduce((s, e) => s + e.amount, 0);
+
     onChange({
       ...data,
-      insurance: { ...ins, [field]: val },
+      entries: updatedEntries,
+      insurance: {
+        ...ins,
+        healthInsuranceSelf: healthSum > 0 ? healthSum : ins.healthInsuranceSelf,
+        careInsuranceSelf: careSum > 0 ? careSum : ins.careInsuranceSelf,
+        pensionInsurance: pensionSum > 0 ? pensionSum : ins.pensionInsurance,
+        liabilityInsurance: liabilitySum > 0 ? liabilitySum : ins.liabilityInsurance
+      },
       lastModified: new Date().toISOString()
     });
   };
+
+  const handleAddEntry = (newEntry: Omit<TaxEntry, 'id' | 'createdAt'>) => {
+    const entry: TaxEntry = {
+      ...newEntry,
+      id: `entry-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      createdAt: new Date().toISOString()
+    };
+    syncEntriesToInsurance([...entries, entry]);
+  };
+
+  const handleUpdateEntry = (id: string, updated: Partial<TaxEntry>) => {
+    const updatedEntries = entries.map(e => e.id === id ? { ...e, ...updated, updatedAt: new Date().toISOString() } : e);
+    syncEntriesToInsurance(updatedEntries);
+  };
+
+  const handleDeleteEntry = (id: string) => {
+    const updatedEntries = entries.filter(e => e.id !== id);
+    syncEntriesToInsurance(updatedEntries);
+  };
+
+  const totalVorsorge = ins.healthInsuranceSelf + ins.careInsuranceSelf + ins.pensionInsurance + ins.liabilityInsurance;
 
   return (
     <div className="p-8 space-y-8 animate-fadeIn max-w-4xl mx-auto">
@@ -27,99 +63,80 @@ export default function InsuranceSection({ data, onChange, onShowExplanation }: 
           <ShieldCheck className="w-3.5 h-3.5" />
           <span>Vorsorgeaufwendungen</span>
         </div>
-        <h2 className="text-2xl font-black text-slate-900">Versicherungen & Vorsorge</h2>
+        <h2 className="text-2xl font-black text-slate-900">Versicherungen & Vorsorge ({selectedYear})</h2>
         <p className="text-xs text-slate-500 mt-1">
-          Kranken-, Pflege- und Rentenversicherungen sowie sonstige Vorsorgeaufwendungen wirken steuermindernd.
+          Erfassen Sie alle einzelnen Versicherungsnachweise getrennt. Die Summen werden automatisch errechnet und steuerlich geltend gemacht.
         </p>
       </div>
 
-      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-6">
-        <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
-          <HeartPulse className="w-5 h-5 text-blue-600" />
-          <span>Kranken- und Pflegeversicherung</span>
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center">
-              <span>Krankenversicherung (Basisabsicherung) (€)</span>
-              <InfoButton fieldKey="healthInsuranceSelf" onShowExplanation={onShowExplanation} />
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                <Euro className="w-4 h-4" />
-              </span>
-              <input
-                type="number"
-                value={ins.healthInsuranceSelf || ''}
-                onChange={(e) => updateField('healthInsuranceSelf', parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <span className="text-[11px] text-slate-400 mt-1 block">Laut Jahresbescheinigung Ihrer Krankenkasse.</span>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Pflegeversicherung (€)
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                <Euro className="w-4 h-4" />
-              </span>
-              <input
-                type="number"
-                value={ins.careInsuranceSelf || ''}
-                onChange={(e) => updateField('careInsuranceSelf', parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
+      {/* Summary Banner */}
+      <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Gesamte Vorsorgeaufwendungen</span>
+          <p className="text-xs text-slate-400 mt-0.5">Kranken-, Pflege-, Renten- und Haftpflichtversicherungen</p>
         </div>
+        <span className="text-2xl font-black text-blue-700">
+          +{totalVorsorge.toLocaleString('de-DE')} €
+        </span>
       </div>
 
-      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-6">
-        <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
-          <ShieldCheck className="w-5 h-5 text-indigo-600" />
-          <span>Renten- und Zusatzversicherungen</span>
-        </h3>
+      {/* 1. Krankenversicherung */}
+      <EntriesListManager
+        title="Gesetzliche / Private Krankenversicherung (Basisabsicherung)"
+        category="insuranceHealth"
+        categoryLabel="Krankenversicherung"
+        entries={entries}
+        documents={data.documents}
+        taxYear={selectedYear}
+        onAddEntry={handleAddEntry}
+        onUpdateEntry={handleUpdateEntry}
+        onDeleteEntry={handleDeleteEntry}
+        sumLabel="Summe Krankenversicherung"
+        infoText="Beiträge laut Jahresbescheinigung Ihrer Krankenkasse."
+      />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Gesetzliche Rentenversicherung / Rürup (€)
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                <Euro className="w-4 h-4" />
-              </span>
-              <input
-                type="number"
-                value={ins.pensionInsurance || ''}
-                onChange={(e) => updateField('pensionInsurance', parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
+      {/* 2. Pflegeversicherung */}
+      <EntriesListManager
+        title="Gesetzliche / Private Pflegeversicherung"
+        category="insuranceCare"
+        categoryLabel="Pflegeversicherung"
+        entries={entries}
+        documents={data.documents}
+        taxYear={selectedYear}
+        onAddEntry={handleAddEntry}
+        onUpdateEntry={handleUpdateEntry}
+        onDeleteEntry={handleDeleteEntry}
+        sumLabel="Summe Pflegeversicherung"
+      />
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Haftpflicht & Berufsunfähigkeit (BU) (€)
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                <Euro className="w-4 h-4" />
-              </span>
-              <input
-                type="number"
-                value={ins.liabilityInsurance || ''}
-                onChange={(e) => updateField('liabilityInsurance', parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* 3. Rentenversicherung / Rürup */}
+      <EntriesListManager
+        title="Gesetzliche Rentenversicherung / Rürup-Rente"
+        category="insurancePension"
+        categoryLabel="Rentenversicherung"
+        entries={entries}
+        documents={data.documents}
+        taxYear={selectedYear}
+        onAddEntry={handleAddEntry}
+        onUpdateEntry={handleUpdateEntry}
+        onDeleteEntry={handleDeleteEntry}
+        sumLabel="Summe Rentenversicherung"
+      />
+
+      {/* 4. Haftpflicht & Berufsunfähigkeit */}
+      <EntriesListManager
+        title="Haftpflicht- & Berufsunfähigkeitsversicherung (BU)"
+        category="insuranceLiability"
+        categoryLabel="Haftpflicht / BU"
+        entries={entries}
+        documents={data.documents}
+        taxYear={selectedYear}
+        onAddEntry={handleAddEntry}
+        onUpdateEntry={handleUpdateEntry}
+        onDeleteEntry={handleDeleteEntry}
+        sumLabel="Summe Haftpflicht & BU"
+        infoText="Privathaftpflicht, Kfz-Haftpflicht (ohne Kasko) und private Berufsunfähigkeit."
+      />
     </div>
   );
 }

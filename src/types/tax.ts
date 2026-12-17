@@ -126,6 +126,41 @@ export interface FieldSourceInfo {
   }>;
 }
 
+export type TaxEntryCategory = 
+  | 'workEquipment'           // Arbeitsmittel
+  | 'commute'                 // Fahrtkosten / Pendler
+  | 'training'                // Fortbildung
+  | 'application'             // Bewerbung
+  | 'professionalAssociation' // Gewerkschaft / Verbände
+  | 'insuranceHealth'         // Krankenversicherung
+  | 'insuranceCare'           // Pflegeversicherung
+  | 'insurancePension'        // Rentenversicherung
+  | 'insuranceLiability'      // Haftpflicht & sonst. Versicherungen
+  | 'handyman'                // Handwerkerleistungen (§ 35a)
+  | 'householdServices'       // Haushaltsnahe Dienstleistungen
+  | 'medical'                 // Außergewöhnliche Belastungen / Krankheitskosten
+  | 'donation'                // Spenden & Zuwendungen
+  | 'otherIncome'             // Sonstige Einnahmen
+  | 'other';                  // Sonstiges
+
+export interface TaxEntry {
+  id: string;
+  title: string;              // Bezeichnung
+  amount: number;             // Betrag in Euro (immer positiv)
+  date?: string;              // Belegdatum
+  period?: string;            // Zeitraum
+  category: TaxEntryCategory; // Steuerkategorie
+  description?: string;       // Beschreibung / Notiz
+  documentId?: string;        // Verknüpftes Dokument
+  documentName?: string;      // Dateiname
+  taxYear: TaxYear;           // Steuerjahr
+  sourceType: 'manuell' | 'dokument'; // Erfassungsart
+  status: 'neu' | 'geprüft' | 'übernommen'; // Prüfstatus
+  isTaxDeductible?: boolean;  // Steuerlich abzugsfähig (default: true)
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface YearTaxData {
   personalInfo: PersonalInfo;
   income: IncomeData;
@@ -135,6 +170,7 @@ export interface YearTaxData {
   extraordinary: ExtraordinaryData;
   documents: TaxDocument[];
   sources?: Record<string, FieldSourceInfo>;
+  entries?: TaxEntry[];
   lastModified: string;
   status: 'in_bearbeitung' | 'fertiggestellt' | 'eingereicht';
 }

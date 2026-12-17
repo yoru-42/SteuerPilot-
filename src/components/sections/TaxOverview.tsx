@@ -17,7 +17,7 @@ export default function TaxOverviewSection({ selectedYear, yearData }: Props) {
   const grossIncome = inc.grossSalary + inc.otherIncome + inc.capitalGains;
 
   // Korrekte Werbungskosten-Berechnung (Günstigerprüfung, keine Doppelabzüge, jahrabhängiger Pauschbetrag)
-  const wk = calculateWerbungskosten(exp, selectedYear, inc.grossSalary);
+  const wk = calculateWerbungskosten(exp, selectedYear, inc.grossSalary, yearData.entries);
 
   // Vorsorgeaufwendungen
   const totalVorsorge = ins.healthInsuranceSelf + ins.careInsuranceSelf + ins.pensionInsurance;

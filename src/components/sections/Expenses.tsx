@@ -1,8 +1,9 @@
 import React from 'react';
-import { YearTaxData, FieldExplanation, TaxYear } from '../../types/tax';
+import { YearTaxData, FieldExplanation, TaxYear, TaxEntry } from '../../types/tax';
 import InfoButton from '../InfoButton';
 import { calculateWerbungskosten } from '../../utils/taxCalculations';
-import { Briefcase, Euro, Car, Home, BookOpen, Sparkles, Send } from 'lucide-react';
+import EntriesListManager from '../common/EntriesListManager';
+import { Briefcase, Euro, Car, Home, BookOpen, Sparkles, Laptop } from 'lucide-react';
 
 interface Props {
   data: YearTaxData;
@@ -13,9 +14,9 @@ interface Props {
 
 export default function ExpensesSection({ data, onChange, onShowExplanation, selectedYear = '2024' }: Props) {
   const exp = data.expenses;
+  const entries = data.entries || [];
 
   const updateField = (field: string, val: any) => {
-    // Ensure all monetary amounts and day counts are non-negative
     const safeVal = typeof val === 'number' ? Math.max(0, val) : val;
     onChange({
       ...data,
@@ -24,8 +25,45 @@ export default function ExpensesSection({ data, onChange, onShowExplanation, sel
     });
   };
 
-  // Live calculation of all Werbungskosten positions
-  const wk = calculateWerbungskosten(exp, selectedYear, data.income.grossSalary);
+  const syncEntriesToExpenses = (updatedEntries: TaxEntry[]) => {
+    const equipmentSum = updatedEntries.filter(e => e.category === 'workEquipment' && e.isTaxDeductible !== false).reduce((s, e) => s + e.amount, 0);
+    const trainingSum = updatedEntries.filter(e => e.category === 'training' && e.isTaxDeductible !== false).reduce((s, e) => s + e.amount, 0);
+    const applicationSum = updatedEntries.filter(e => e.category === 'application' && e.isTaxDeductible !== false).reduce((s, e) => s + e.amount, 0);
+
+    onChange({
+      ...data,
+      entries: updatedEntries,
+      expenses: {
+        ...exp,
+        workEquipmentCost: equipmentSum > 0 ? equipmentSum : exp.workEquipmentCost,
+        trainingCosts: trainingSum > 0 ? trainingSum : exp.trainingCosts,
+        applicationCosts: applicationSum > 0 ? applicationSum : exp.applicationCosts
+      },
+      lastModified: new Date().toISOString()
+    });
+  };
+
+  const handleAddEntry = (newEntry: Omit<TaxEntry, 'id' | 'createdAt'>) => {
+    const entry: TaxEntry = {
+      ...newEntry,
+      id: `entry-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      createdAt: new Date().toISOString()
+    };
+    syncEntriesToExpenses([...entries, entry]);
+  };
+
+  const handleUpdateEntry = (id: string, updated: Partial<TaxEntry>) => {
+    const updatedEntries = entries.map(e => e.id === id ? { ...e, ...updated, updatedAt: new Date().toISOString() } : e);
+    syncEntriesToExpenses(updatedEntries);
+  };
+
+  const handleDeleteEntry = (id: string) => {
+    const updatedEntries = entries.filter(e => e.id !== id);
+    syncEntriesToExpenses(updatedEntries);
+  };
+
+  // Live calculation of all Werbungskosten positions including entries
+  const wk = calculateWerbungskosten(exp, selectedYear, data.income.grossSalary, entries);
 
   return (
     <div className="p-8 space-y-8 animate-fadeIn max-w-4xl mx-auto">
@@ -36,7 +74,7 @@ export default function ExpensesSection({ data, onChange, onShowExplanation, sel
         </div>
         <h2 className="text-2xl font-black text-slate-900">Beruf & Werbungskosten ({selectedYear})</h2>
         <p className="text-xs text-slate-500 mt-1">
-          Erfassen Sie alle berufsbedingten Ausgaben als positive Beträge. Das Finanzamt wendet automatisch die für Sie günstigere Regelung an (Günstigerprüfung).
+          Erfassen Sie beliebig viele einzelne Posten (Arbeitsmittel, Fortbildungen, etc.). Alle Beträge werden automatisch summiert und der Günstigerprüfung unterzogen.
         </p>
       </div>
 
@@ -84,7 +122,7 @@ export default function ExpensesSection({ data, onChange, onShowExplanation, sel
         </p>
       </div>
 
-      {/* Weg zur Arbeit */}
+      {/* 1. Weg zur Arbeit (Pendlerpauschale) */}
       <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-6">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -128,117 +166,101 @@ export default function ExpensesSection({ data, onChange, onShowExplanation, sel
         </div>
       </div>
 
-      {/* Homeoffice & Arbeitsmittel */}
+      {/* 2. Homeoffice */}
       <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-6">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
             <Home className="w-5 h-5 text-indigo-600" />
-            <span>Homeoffice & Arbeitsmittel</span>
+            <span>Tagespauschale Homeoffice</span>
           </h3>
           <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-xl">
             Homeoffice: +{wk.homeOfficeCost.toLocaleString('de-DE')} €
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center">
-              <span>Homeoffice-Tage (max. 210 Tage)</span>
-              <InfoButton fieldKey="homeOfficeDays" onShowExplanation={onShowExplanation} />
-            </label>
-            <input
-              type="number"
-              min="0"
-              max="210"
-              value={exp.homeOfficeDays || ''}
-              onChange={(e) => updateField('homeOfficeDays', parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <span className="text-[11px] text-slate-400 mt-1 block">Pauschale von 6,00 € pro Tag (maximal 1.260 €).</span>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center">
-              <span>Arbeitsmittel (PC, Software, Bücher) (€)</span>
-              <InfoButton fieldKey="workEquipmentCost" onShowExplanation={onShowExplanation} />
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                <Euro className="w-4 h-4" />
-              </span>
-              <input
-                type="number"
-                min="0"
-                value={exp.workEquipmentCost || ''}
-                onChange={(e) => updateField('workEquipmentCost', parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <span className="text-[11px] text-slate-400 mt-1 block">Positiver Gesamtwert aller beruflich gekauften Gegenstände.</span>
-          </div>
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center">
+            <span>Homeoffice-Tage (max. 210 Tage)</span>
+            <InfoButton fieldKey="homeOfficeDays" onShowExplanation={onShowExplanation} />
+          </label>
+          <input
+            type="number"
+            min="0"
+            max="210"
+            value={exp.homeOfficeDays || ''}
+            onChange={(e) => updateField('homeOfficeDays', parseFloat(e.target.value) || 0)}
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-sm"
+          />
+          <span className="text-[11px] text-slate-400 mt-1 block">Pauschale von 6,00 € pro Tag (maximal 1.260 € im Jahr).</span>
         </div>
       </div>
 
-      {/* Fortbildung, Bewerbungen & Beiträge */}
-      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-6">
+      {/* 3. Einzelne Arbeitsmittel erfassen (Mehrfachpositionen) */}
+      <EntriesListManager
+        title="Arbeitsmittel (PC, Fachliteratur, Software, Büromöbel)"
+        category="workEquipment"
+        categoryLabel="Arbeitsmittel"
+        entries={entries}
+        documents={data.documents}
+        taxYear={selectedYear}
+        onAddEntry={handleAddEntry}
+        onUpdateEntry={handleUpdateEntry}
+        onDeleteEntry={handleDeleteEntry}
+        sumLabel="Gesamtsumme Arbeitsmittel"
+        infoText="Erfassen Sie alle beruflich angeschafften Geräte und Materialien einzeln mit Belegverknüpfung."
+      />
+
+      {/* 4. Fortbildung & Seminare (Mehrfachpositionen) */}
+      <EntriesListManager
+        title="Fortbildungskosten & Seminare"
+        category="training"
+        categoryLabel="Fortbildung"
+        entries={entries}
+        documents={data.documents}
+        taxYear={selectedYear}
+        onAddEntry={handleAddEntry}
+        onUpdateEntry={handleUpdateEntry}
+        onDeleteEntry={handleDeleteEntry}
+        sumLabel="Gesamtsumme Fortbildung"
+        infoText="Lehrgänge, Tagungsgebühren, Fachzertifikate und Prüfungsgebühren."
+      />
+
+      {/* 5. Bewerbungskosten (Mehrfachpositionen) */}
+      <EntriesListManager
+        title="Bewerbungskosten"
+        category="application"
+        categoryLabel="Bewerbungen"
+        entries={entries}
+        documents={data.documents}
+        taxYear={selectedYear}
+        onAddEntry={handleAddEntry}
+        onUpdateEntry={handleUpdateEntry}
+        onDeleteEntry={handleDeleteEntry}
+        sumLabel="Gesamtsumme Bewerbungen"
+        infoText="Bewerbungsmappen, Fotos, Fahrtkosten zu Vorstellungsgesprächen."
+      />
+
+      {/* 6. Gewerkschaft & Berufsverbände */}
+      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-4">
         <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
           <BookOpen className="w-5 h-5 text-emerald-600" />
-          <span>Fortbildung, Bewerbungen & Berufsverbände</span>
+          <span>Gewerkschaft & Berufsverbände</span>
         </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Fortbildungskosten (€)
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                <Euro className="w-4 h-4" />
-              </span>
-              <input
-                type="number"
-                min="0"
-                value={exp.trainingCosts || ''}
-                onChange={(e) => updateField('trainingCosts', parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Bewerbungskosten (€)
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                <Euro className="w-4 h-4" />
-              </span>
-              <input
-                type="number"
-                min="0"
-                value={exp.applicationCosts || ''}
-                onChange={(e) => updateField('applicationCosts', parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Gewerkschaft & Verbände (€)
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                <Euro className="w-4 h-4" />
-              </span>
-              <input
-                type="number"
-                min="0"
-                value={exp.professionalAssociationDues || ''}
-                onChange={(e) => updateField('professionalAssociationDues', parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Mitgliedsbeiträge im Steuerjahr (€)
+          </label>
+          <div className="relative max-w-sm">
+            <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
+              <Euro className="w-4 h-4" />
+            </span>
+            <input
+              type="number"
+              min="0"
+              value={exp.professionalAssociationDues || ''}
+              onChange={(e) => updateField('professionalAssociationDues', parseFloat(e.target.value) || 0)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
           </div>
         </div>
       </div>

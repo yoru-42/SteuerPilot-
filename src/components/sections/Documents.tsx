@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { TaxYear, YearTaxData, TaxDocument, DocumentCategory } from '../../types/tax';
+import { TaxYear, YearTaxData, TaxDocument, DocumentCategory, TaxEntry, TaxEntryCategory } from '../../types/tax';
 import { 
   FolderOpen, 
   Upload, 
@@ -177,26 +177,106 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
   };
 
   const confirmAdoptData = (doc: TaxDocument, targetFieldOverride?: string, correctedAmount?: number) => {
-    const field = targetFieldOverride || doc.extractedData?.targetField;
+    const field = targetFieldOverride || doc.extractedData?.targetField || 'income.otherIncome';
     const amount = correctedAmount !== undefined ? correctedAmount : (doc.extractedData?.amount || 0);
 
-    let updatedIncome = { ...data.income };
-    let updatedExpenses = { ...data.expenses };
-    let updatedInsurance = { ...data.insurance };
-    let updatedHousehold = { ...data.household };
-    let updatedExtraordinary = { ...data.extraordinary };
+    // Map targetField to TaxEntryCategory
+    let entryCategory: TaxEntryCategory = 'other';
+    if (field === 'household.handymanCosts') entryCategory = 'handyman';
+    else if (field === 'household.householdServicesCosts') entryCategory = 'householdServices';
+    else if (field === 'insurance.healthInsuranceSelf') entryCategory = 'insuranceHealth';
+    else if (field === 'insurance.careInsuranceSelf') entryCategory = 'insuranceCare';
+    else if (field === 'insurance.pensionInsurance') entryCategory = 'insurancePension';
+    else if (field === 'insurance.liabilityInsurance') entryCategory = 'insuranceLiability';
+    else if (field === 'extraordinary.medicalExpenses') entryCategory = 'medical';
+    else if (field === 'expenses.trainingCosts') entryCategory = 'training';
+    else if (field === 'expenses.workEquipmentCost') entryCategory = 'workEquipment';
+    else if (field === 'expenses.applicationCosts') entryCategory = 'application';
+    else if (field === 'income.otherIncome') entryCategory = 'otherIncome';
 
-    if (field === 'income.grossSalary') updatedIncome.grossSalary += amount;
-    else if (field === 'income.wageTax') updatedIncome.wageTax += amount;
+    // Prevent accidental duplicate entry if this document was already adopted
+    const existingEntries = data.entries || [];
+    const existingEntryIndex = existingEntries.findIndex(e => e.documentId === doc.id);
+
+    let updatedEntries: TaxEntry[];
+    if (existingEntryIndex >= 0) {
+      // Update existing entry instead of duplicating
+      updatedEntries = existingEntries.map((e, idx) => {
+        if (idx === existingEntryIndex) {
+          return {
+            ...e,
+            title: doc.title,
+            amount,
+            category: entryCategory,
+            documentName: doc.fileName,
+            status: 'übernommen' as const,
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return e;
+      });
+    } else {
+      // Create new structured entry
+      const newEntry: TaxEntry = {
+        id: `entry-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        title: doc.title,
+        amount,
+        date: doc.extractedData?.date || doc.uploadDate,
+        category: entryCategory,
+        description: doc.extractedData?.description || doc.taxNotes,
+        documentId: doc.id,
+        documentName: doc.fileName,
+        taxYear: selectedYear,
+        sourceType: 'dokument',
+        status: 'übernommen',
+        isTaxDeductible: true,
+        createdAt: new Date().toISOString()
+      };
+      updatedEntries = [...existingEntries, newEntry];
+    }
+
+    // Sync section totals from all entries
+    const equipmentSum = updatedEntries.filter(e => e.category === 'workEquipment').reduce((s, e) => s + e.amount, 0);
+    const trainingSum = updatedEntries.filter(e => e.category === 'training').reduce((s, e) => s + e.amount, 0);
+    const applicationSum = updatedEntries.filter(e => e.category === 'application').reduce((s, e) => s + e.amount, 0);
+    const handymanSum = updatedEntries.filter(e => e.category === 'handyman').reduce((s, e) => s + e.amount, 0);
+    const servicesSum = updatedEntries.filter(e => e.category === 'householdServices').reduce((s, e) => s + e.amount, 0);
+    const healthSum = updatedEntries.filter(e => e.category === 'insuranceHealth').reduce((s, e) => s + e.amount, 0);
+    const careSum = updatedEntries.filter(e => e.category === 'insuranceCare').reduce((s, e) => s + e.amount, 0);
+    const pensionSum = updatedEntries.filter(e => e.category === 'insurancePension').reduce((s, e) => s + e.amount, 0);
+    const liabilitySum = updatedEntries.filter(e => e.category === 'insuranceLiability').reduce((s, e) => s + e.amount, 0);
+    const medicalSum = updatedEntries.filter(e => e.category === 'medical').reduce((s, e) => s + e.amount, 0);
+
+    let updatedIncome = { ...data.income };
+    if (field === 'income.grossSalary') updatedIncome.grossSalary = amount;
+    else if (field === 'income.wageTax') updatedIncome.wageTax = amount;
     else if (field === 'income.otherIncome') updatedIncome.otherIncome += amount;
-    else if (field === 'insurance.healthInsuranceSelf') updatedInsurance.healthInsuranceSelf += amount;
-    else if (field === 'insurance.careInsuranceSelf') updatedInsurance.careInsuranceSelf += amount;
-    else if (field === 'insurance.pensionInsurance') updatedInsurance.pensionInsurance += amount;
-    else if (field === 'insurance.liabilityInsurance') updatedInsurance.liabilityInsurance += amount;
-    else if (field === 'household.handymanCosts') updatedHousehold.handymanCosts += amount;
-    else if (field === 'household.householdServicesCosts') updatedHousehold.householdServicesCosts += amount;
-    else if (field === 'extraordinary.medicalExpenses') updatedExtraordinary.medicalExpenses += amount;
-    else if (field === 'expenses.trainingCosts') updatedExpenses.trainingCosts += amount;
+
+    const updatedExpenses = {
+      ...data.expenses,
+      workEquipmentCost: equipmentSum > 0 ? equipmentSum : data.expenses.workEquipmentCost,
+      trainingCosts: trainingSum > 0 ? trainingSum : data.expenses.trainingCosts,
+      applicationCosts: applicationSum > 0 ? applicationSum : data.expenses.applicationCosts
+    };
+
+    const updatedInsurance = {
+      ...data.insurance,
+      healthInsuranceSelf: healthSum > 0 ? healthSum : data.insurance.healthInsuranceSelf,
+      careInsuranceSelf: careSum > 0 ? careSum : data.insurance.careInsuranceSelf,
+      pensionInsurance: pensionSum > 0 ? pensionSum : data.insurance.pensionInsurance,
+      liabilityInsurance: liabilitySum > 0 ? liabilitySum : data.insurance.liabilityInsurance
+    };
+
+    const updatedHousehold = {
+      ...data.household,
+      handymanCosts: handymanSum > 0 ? handymanSum : data.household.handymanCosts,
+      householdServicesCosts: servicesSum > 0 ? servicesSum : data.household.householdServicesCosts
+    };
+
+    const updatedExtraordinary = {
+      ...data.extraordinary,
+      medicalExpenses: medicalSum > 0 ? medicalSum : data.extraordinary.medicalExpenses
+    };
 
     const updatedDocs = data.documents.map(d => {
       if (d.id === doc.id) {
@@ -213,14 +293,32 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
       return d;
     });
 
+    const updatedSources = {
+      ...(data.sources || {}),
+      [field]: {
+        fieldKey: field,
+        category: entryCategory,
+        label: doc.title,
+        amount,
+        sourceType: 'dokument' as const,
+        documentId: doc.id,
+        documentName: doc.fileName,
+        captureDate: new Date().toISOString().split('T')[0],
+        status: 'übernommen' as const,
+        lastModified: new Date().toISOString()
+      }
+    };
+
     onChange({
       ...data,
+      entries: updatedEntries,
       income: updatedIncome,
       expenses: updatedExpenses,
       insurance: updatedInsurance,
       household: updatedHousehold,
       extraordinary: updatedExtraordinary,
       documents: updatedDocs,
+      sources: updatedSources,
       lastModified: new Date().toISOString()
     });
 
@@ -228,9 +326,19 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
   };
 
   const deleteDocument = (id: string) => {
+    const updatedDocs = data.documents.filter(d => d.id !== id);
+    // Unlink entries from this document rather than deleting user work
+    const updatedEntries = (data.entries || []).map(e => {
+      if (e.documentId === id) {
+        return { ...e, documentId: undefined, documentName: undefined, sourceType: 'manuell' as const };
+      }
+      return e;
+    });
+
     onChange({
       ...data,
-      documents: data.documents.filter(d => d.id !== id),
+      documents: updatedDocs,
+      entries: updatedEntries,
       lastModified: new Date().toISOString()
     });
   };

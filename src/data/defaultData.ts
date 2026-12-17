@@ -61,6 +61,7 @@ export function createEmptyYearData(): YearTaxData {
     },
     documents: [],
     sources: {},
+    entries: [],
     lastModified: new Date().toISOString(),
     status: 'in_bearbeitung'
   };

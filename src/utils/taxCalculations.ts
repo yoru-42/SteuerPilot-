@@ -1,4 +1,14 @@
-import { ExpensesData, TaxYear } from '../types/tax';
+import { ExpensesData, TaxYear, TaxEntry, TaxEntryCategory, YearTaxData } from '../types/tax';
+
+/**
+ * Returns the sum of tax deductible amounts for a specific category from entries list.
+ */
+export function getEntriesCategorySum(entries: TaxEntry[] | undefined, category: TaxEntryCategory): number {
+  if (!entries || entries.length === 0) return 0;
+  return entries
+    .filter(e => e.category === category && e.isTaxDeductible !== false)
+    .reduce((sum, e) => sum + (e.amount || 0), 0);
+}
 
 /**
  * Returns the statutory Arbeitnehmer-Pauschbetrag (§ 9a Satz 1 Nr. 1 Buchst. a EStG)
@@ -71,11 +81,13 @@ export interface DetailedWerbungskosten {
  * Computes all Werbungskosten positions as positive amounts,
  * sums them to total actual expenses, determines the statutory Pauschbetrag for the year,
  * and chooses the higher value without double-counting.
+ * If entries are present, entries sums are seamlessly combined.
  */
 export function calculateWerbungskosten(
   exp: ExpensesData,
   taxYear: string | TaxYear,
-  grossSalary = 0
+  grossSalary = 0,
+  entries?: TaxEntry[]
 ): DetailedWerbungskosten {
   const commuteCost = calculateCommuteExpenses(
     exp.commuteKilometers,
@@ -85,10 +97,19 @@ export function calculateWerbungskosten(
   );
 
   const homeOfficeCost = calculateHomeOfficeExpenses(exp.homeOfficeDays);
-  const workEquipmentCost = Math.max(0, exp.workEquipmentCost || 0);
-  const applicationCosts = Math.max(0, exp.applicationCosts || 0);
-  const trainingCosts = Math.max(0, exp.trainingCosts || 0);
-  const professionalAssociationDues = Math.max(0, exp.professionalAssociationDues || 0);
+
+  // If entries exist for the specific category, use the entries sum (or max with scalar field)
+  const workEquipmentEntries = getEntriesCategorySum(entries, 'workEquipment');
+  const workEquipmentCost = workEquipmentEntries > 0 ? workEquipmentEntries : Math.max(0, exp.workEquipmentCost || 0);
+
+  const applicationEntries = getEntriesCategorySum(entries, 'application');
+  const applicationCosts = applicationEntries > 0 ? applicationEntries : Math.max(0, exp.applicationCosts || 0);
+
+  const trainingEntries = getEntriesCategorySum(entries, 'training');
+  const trainingCosts = trainingEntries > 0 ? trainingEntries : Math.max(0, exp.trainingCosts || 0);
+
+  const associationEntries = getEntriesCategorySum(entries, 'professionalAssociation');
+  const professionalAssociationDues = associationEntries > 0 ? associationEntries : Math.max(0, exp.professionalAssociationDues || 0);
 
   // Sum of individual actual costs (always positive)
   const totalActual = commuteCost + homeOfficeCost + workEquipmentCost + applicationCosts + trainingCosts + professionalAssociationDues;

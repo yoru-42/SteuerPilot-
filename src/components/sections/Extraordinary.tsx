@@ -1,24 +1,55 @@
 import React from 'react';
-import { YearTaxData, FieldExplanation } from '../../types/tax';
+import { YearTaxData, FieldExplanation, TaxYear, TaxEntry } from '../../types/tax';
 import InfoButton from '../InfoButton';
+import EntriesListManager from '../common/EntriesListManager';
 import { HeartPulse, Euro } from 'lucide-react';
 
 interface Props {
   data: YearTaxData;
   onChange: (updated: YearTaxData) => void;
   onShowExplanation: (exp: FieldExplanation) => void;
+  selectedYear?: TaxYear;
 }
 
-export default function ExtraordinarySection({ data, onChange, onShowExplanation }: Props) {
+export default function ExtraordinarySection({ data, onChange, onShowExplanation, selectedYear = '2024' }: Props) {
   const ext = data.extraordinary;
+  const entries = data.entries || [];
 
-  const updateField = (field: string, val: number) => {
+  const syncEntriesToExtraordinary = (updatedEntries: TaxEntry[]) => {
+    const medicalSum = updatedEntries.filter(e => e.category === 'medical' && e.isTaxDeductible !== false).reduce((s, e) => s + e.amount, 0);
+
     onChange({
       ...data,
-      extraordinary: { ...ext, [field]: val },
+      entries: updatedEntries,
+      extraordinary: {
+        ...ext,
+        medicalExpenses: medicalSum > 0 ? medicalSum : ext.medicalExpenses
+      },
       lastModified: new Date().toISOString()
     });
   };
+
+  const handleAddEntry = (newEntry: Omit<TaxEntry, 'id' | 'createdAt'>) => {
+    const entry: TaxEntry = {
+      ...newEntry,
+      id: `entry-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      createdAt: new Date().toISOString()
+    };
+    syncEntriesToExtraordinary([...entries, entry]);
+  };
+
+  const handleUpdateEntry = (id: string, updated: Partial<TaxEntry>) => {
+    const updatedEntries = entries.map(e => e.id === id ? { ...e, ...updated, updatedAt: new Date().toISOString() } : e);
+    syncEntriesToExtraordinary(updatedEntries);
+  };
+
+  const handleDeleteEntry = (id: string) => {
+    const updatedEntries = entries.filter(e => e.id !== id);
+    syncEntriesToExtraordinary(updatedEntries);
+  };
+
+  const medicalEntriesSum = entries.filter(e => e.category === 'medical' && e.isTaxDeductible !== false).reduce((s, e) => s + e.amount, 0);
+  const effectiveMedical = medicalEntriesSum > 0 ? medicalEntriesSum : ext.medicalExpenses;
 
   return (
     <div className="p-8 space-y-8 animate-fadeIn max-w-4xl mx-auto">
@@ -27,39 +58,37 @@ export default function ExtraordinarySection({ data, onChange, onShowExplanation
           <HeartPulse className="w-3.5 h-3.5" />
           <span>Außergewöhnliche Belastungen</span>
         </div>
-        <h2 className="text-2xl font-black text-slate-900">Außergewöhnliche Belastungen</h2>
+        <h2 className="text-2xl font-black text-slate-900">Außergewöhnliche Belastungen ({selectedYear})</h2>
         <p className="text-xs text-slate-500 mt-1">
-          Krankheitskosten, Medikamente und Zuzahlungen, die Ihre zumutbare Belastung übersteigen.
+          Krankheitskosten, Medikamente, Brillen, Zahnarztrechnungen und Zuzahlungen, die Ihre zumutbare Belastung übersteigen.
         </p>
       </div>
 
-      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-6">
-        <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
-          <HeartPulse className="w-5 h-5 text-blue-600" />
-          <span>Krankheitskosten & Heilbehandlungen</span>
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center">
-              <span>Krankheitskosten (Selbstbehalt / Zuzahlung) (€)</span>
-              <InfoButton fieldKey="medicalExpenses" onShowExplanation={onShowExplanation} />
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                <Euro className="w-4 h-4" />
-              </span>
-              <input
-                type="number"
-                value={ext.medicalExpenses || ''}
-                onChange={(e) => updateField('medicalExpenses', parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <span className="text-[11px] text-slate-400 mt-1 block">Zahnarzt, Brille, Medikamente ohne Erstattung durch die Kasse.</span>
-          </div>
+      {/* Summary Banner */}
+      <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Gesamte erfasste Krankheitskosten</span>
+          <p className="text-xs text-slate-400 mt-0.5">Summe aller selbst getragenen Aufwendungen</p>
         </div>
+        <span className="text-2xl font-black text-blue-700">
+          +{effectiveMedical.toLocaleString('de-DE')} €
+        </span>
       </div>
+
+      {/* Mehrfacherfassung Krankheitskosten */}
+      <EntriesListManager
+        title="Krankheitskosten & Heilbehandlungen"
+        category="medical"
+        categoryLabel="Krankheitskosten"
+        entries={entries}
+        documents={data.documents}
+        taxYear={selectedYear}
+        onAddEntry={handleAddEntry}
+        onUpdateEntry={handleUpdateEntry}
+        onDeleteEntry={handleDeleteEntry}
+        sumLabel="Summe Krankheitskosten"
+        infoText="Zahnarztrechnungen, Sehhilfen (Brille/Kontaktlinsen), rezeptpflichtige Medikamente, Heilpraktiker, Fahrtkosten zum Arzt."
+      />
     </div>
   );
 }

@@ -37,7 +37,7 @@ export default function Dashboard({ selectedYear, yearData, onNavigate }: Props)
 
   // Approximate tax estimate (using correct Werbungskosten rules without double deductions)
   const income = yearData.income.grossSalary + yearData.income.otherIncome;
-  const wk = calculateWerbungskosten(yearData.expenses, selectedYear, yearData.income.grossSalary);
+  const wk = calculateWerbungskosten(yearData.expenses, selectedYear, yearData.income.grossSalary, yearData.entries);
 
   const totalDeductions = 
     wk.effectiveDeduction +
