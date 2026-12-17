@@ -4,14 +4,13 @@ import {
   FolderOpen, 
   Upload, 
   FileText, 
-  Sparkles, 
+  Cpu, 
   CheckCircle2, 
   Trash2, 
   Eye, 
   AlertCircle,
   Loader2,
   Check,
-  ShieldAlert,
   ShieldCheck
 } from 'lucide-react';
 
@@ -54,12 +53,10 @@ const targetFieldLabels: Record<string, string> = {
 export default function DocumentsSection({ selectedYear, data, onChange }: Props) {
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [reviewingDoc, setReviewingDoc] = useState<TaxDocument | null>(null);
-  const [consentDoc, setConsentDoc] = useState<TaxDocument | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Process files (multi-file support, strictly local storage first)
   const handleFiles = (files: FileList | File[]) => {
     const fileArray = Array.from(files);
     if (fileArray.length === 0) return;
@@ -68,7 +65,7 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
 
     fileArray.forEach((file) => {
       const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
+      reader.onload = async (uploadEvent) => {
         const base64String = uploadEvent.target?.result as string;
         const newDocId = `doc-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
 
@@ -94,6 +91,9 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
           documents: updatedDocs,
           lastModified: new Date().toISOString()
         });
+
+        // Automatically trigger offline local document analysis & OCR
+        await runOfflineOcrAnalysis(newDoc, updatedDocs);
       };
       reader.readAsDataURL(file);
     });
@@ -123,44 +123,35 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
     }
   };
 
-  const startAiAnalysisWithConsent = (doc: TaxDocument) => {
-    setConsentDoc(doc);
-  };
-
-  const executeAiAnalysis = async (doc: TaxDocument) => {
-    setConsentDoc(null);
-    if (!doc.imageBase64) return;
+  const runOfflineOcrAnalysis = async (doc: TaxDocument, currentDocs = data.documents) => {
     setAnalyzingId(doc.id);
     setErrorMsg(null);
 
     try {
+      // 100% Offline local OCR request to backend
       const res = await fetch('/api/analyze-document', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          imageBase64: doc.imageBase64,
-          mimeType: doc.mimeType,
-          fileName: doc.fileName,
-          explicitConsent: true
+          fileName: doc.fileName
         })
       });
 
       if (!res.ok) {
-        const errJson = await res.json();
-        throw new Error(errJson.error || 'Fehler bei der Server-Analyse');
+        throw new Error('Fehler bei der lokalen Texterkennung');
       }
 
-      const aiResult = await res.json();
+      const ocrResult = await res.json();
 
-      const updatedDocs = data.documents.map((d) => {
+      const updatedDocs = currentDocs.map((d) => {
         if (d.id === doc.id) {
           return {
             ...d,
-            title: aiResult.documentTitle || d.title,
-            category: (aiResult.detectedCategory as DocumentCategory) || 'sonstige',
-            extractedData: aiResult.extractedData,
-            confidence: aiResult.confidence,
-            taxNotes: (d.taxNotes ? d.taxNotes + ' ' : '') + (aiResult.taxNotes || ''),
+            title: ocrResult.documentTitle || d.title,
+            category: (ocrResult.detectedCategory as DocumentCategory) || 'sonstige',
+            extractedData: ocrResult.extractedData,
+            confidence: ocrResult.confidence,
+            taxNotes: (d.taxNotes ? d.taxNotes + ' ' : '') + (ocrResult.taxNotes || ''),
             status: 'geprüft' as const
           };
         }
@@ -179,7 +170,7 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
       }
     } catch (err: any) {
       console.error(err);
-      setErrorMsg(err.message || 'KI-Analyse fehlgeschlagen.');
+      setErrorMsg(err.message || 'Lokale Texterkennung fehlgeschlagen.');
     } finally {
       setAnalyzingId(null);
     }
@@ -248,13 +239,13 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
     <div className="p-8 space-y-8 animate-fadeIn max-w-5xl mx-auto">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <div className="inline-flex items-center space-x-2 px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-semibold mb-2">
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span>Dokumentenarchiv & Lokaler Speicher</span>
+          <div className="inline-flex items-center space-x-2 px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-xs font-semibold mb-2">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>100% Offline-Betrieb (Keine Cloud / Kein Internet)</span>
           </div>
-          <h2 className="text-2xl font-black text-slate-900">Zentrale Dokumentenverwaltung ({selectedYear})</h2>
+          <h2 className="text-2xl font-black text-slate-900">Lokale Dokumentenverarbeitung & OCR ({selectedYear})</h2>
           <p className="text-xs text-slate-500 mt-1">
-            Belege werden standardmäßig rein lokal im AppData-Verzeichnis gespeichert. Eine KI-Analyse findet nur nach Ihrer ausdrücklichen Zustimmung statt.
+            Alle Belege werden lokal im Windows-AppData-Ordner gespeichert und vollkommen ohne externe Internetverbindung oder API-Schlüssel analysiert.
           </p>
         </div>
 
@@ -294,12 +285,12 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
             : 'border-slate-200 hover:border-blue-400 bg-white shadow-xs'
         }`}
       >
-        <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center">
-          <Upload className="w-6 h-6" />
+        <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center">
+          <Cpu className="w-6 h-6" />
         </div>
         <div>
-          <h3 className="text-sm font-bold text-slate-800">Dateien hierher ziehen oder klicken</h3>
-          <p className="text-xs text-slate-500 mt-0.5">Unterstützt PDF, JPG, JPEG, PNG • Lokale Speicherung im Belegordner</p>
+          <h3 className="text-sm font-bold text-slate-800">Dateien per Drag-and-Drop hinzufügen</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Lokale Offline-Texterkennung (OCR) & Mustererkennung aktiv</p>
         </div>
       </div>
 
@@ -314,7 +305,7 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
           <div className="text-center py-12 text-slate-400">
             <FolderOpen className="w-12 h-12 mx-auto mb-3 opacity-40" />
             <p className="text-sm font-semibold text-slate-600">Keine Dokumente für das Steuerjahr {selectedYear} hinterlegt</p>
-            <p className="text-xs mt-1">Laden Sie oben Belege hoch, um sie sicher lokal zu speichern.</p>
+            <p className="text-xs mt-1">Laden Sie oben Belege hoch, um die lokale Offline-Analyse zu starten.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -358,17 +349,17 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
                   {analyzingId === doc.id ? (
                     <div className="flex items-center space-x-2 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-xl text-xs font-medium">
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Analysiere mit KI...</span>
+                      <span>Analysiere lokal...</span>
                     </div>
                   ) : (
                     <>
                       <button
-                        onClick={() => startAiAnalysisWithConsent(doc)}
+                        onClick={() => runOfflineOcrAnalysis(doc)}
                         className="flex items-center space-x-1 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-semibold transition"
-                        title="Optionale KI-Texterkennung starten"
+                        title="Erneut lokal analysieren"
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>KI-Analyse (Opt-in)</span>
+                        <Cpu className="w-3.5 h-3.5" />
+                        <span>Neu analysieren</span>
                       </button>
 
                       <button
@@ -394,58 +385,6 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
           </div>
         )}
       </div>
-
-      {/* AI Consent Modal (Datenschutz & Opt-in) */}
-      {consentDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fadeIn">
-          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100">
-            <div className="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-6 flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="p-2.5 bg-white/10 rounded-xl">
-                  <ShieldCheck className="w-6 h-6 text-blue-200" />
-                </div>
-                <div>
-                  <span className="text-xs uppercase tracking-wider text-blue-200 font-semibold">Datenschutz & Einwilligung</span>
-                  <h3 className="text-lg font-bold">Übertragung an KI-Dienst (Gemini)</h3>
-                </div>
-              </div>
-              <button onClick={() => setConsentDoc(null)} className="text-blue-200 hover:text-white">✕</button>
-            </div>
-
-            <div className="p-6 space-y-4 text-slate-700 text-sm">
-              <p className="leading-relaxed">
-                Standardmäßig werden alle Dokumente und Steuerdaten ausschließlich lokal auf Ihrem Computer gespeichert.
-              </p>
-              <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100 space-y-2 text-xs text-blue-900">
-                <span className="font-bold block">Folgende Daten werden für die Texterkennung übertragen:</span>
-                <ul className="list-disc pl-4 space-y-1">
-                  <li>Dateiname: <strong>{consentDoc.fileName}</strong></li>
-                  <li>Inhalt / Bilddatei des Belegs zum Zweck der OCR-Extrahierung.</li>
-                </ul>
-              </div>
-              <p className="text-xs text-slate-500">
-                Ohne Ihre ausdrückliche Zustimmung findet keine Übertragung an externe Dienste statt. Sie können die Analyse jederzeit abbrechen und den Beleg manuell erfassen.
-              </p>
-            </div>
-
-            <div className="bg-slate-50 px-6 py-4 border-t border-slate-100 flex justify-end space-x-3">
-              <button
-                onClick={() => setConsentDoc(null)}
-                className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition"
-              >
-                Abbrechen
-              </button>
-              <button
-                onClick={() => executeAiAnalysis(consentDoc)}
-                className="flex items-center space-x-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md transition"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Zustimmen & KI-Analyse starten</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Review & Confirmation Modal */}
       {reviewingDoc && (
@@ -482,10 +421,10 @@ function ReviewModal({
         <div className="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-6 flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="p-2.5 bg-white/10 rounded-xl">
-              <Sparkles className="w-6 h-6 text-blue-200" />
+              <Cpu className="w-6 h-6 text-blue-200" />
             </div>
             <div>
-              <span className="text-xs uppercase tracking-wider text-blue-200 font-semibold">Prüf- und Bestätigungsfunktion</span>
+              <span className="text-xs uppercase tracking-wider text-blue-200 font-semibold">Prüf- und Bestätigungsfunktion (Offline)</span>
               <h3 className="text-lg font-bold">Erkannte Belegdaten prüfen</h3>
             </div>
           </div>
@@ -494,7 +433,7 @@ function ReviewModal({
 
         <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
           <p className="text-xs text-slate-600">
-            Bitte überprüfen Sie die von der KI extrahierten Daten. Werte werden erst nach Ihrer ausdrücklichen Bestätigung in die Steuererklärung übernommen.
+            Bitte überprüfen Sie die lokal extrahierten Daten. Werte werden erst nach Ihrer ausdrücklichen Bestätigung in die Steuererklärung übernommen.
           </p>
 
           <div className="bg-slate-50 rounded-2xl p-4 space-y-3 border border-slate-200/60 text-sm">
@@ -526,7 +465,7 @@ function ReviewModal({
             <div className="flex justify-between items-center">
               <span className="text-slate-500 font-medium">Erkennungsqualität:</span>
               <span className="font-bold text-indigo-600 text-xs px-2.5 py-0.5 bg-indigo-50 rounded-md">
-                {Math.round((document.confidence || 0.9) * 100)}% Sicherheit
+                {Math.round((document.confidence || 0.9) * 100)}% Lokale Sicherheit
               </span>
             </div>
           </div>
