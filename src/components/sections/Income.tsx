@@ -74,7 +74,8 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
     socialSecurityUnemployment: '',
     notes: '',
     discrepancyNote: '',
-    documentId: ''
+    documentId: '',
+    documentName: ''
   });
 
   // Form states for Monthly Payslip
@@ -209,7 +210,8 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
       socialSecurityUnemployment: '',
       notes: '',
       discrepancyNote: '',
-      documentId: ''
+      documentId: '',
+      documentName: ''
     });
     setShowCertModal(true);
   };
@@ -231,7 +233,8 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
       socialSecurityUnemployment: cert.socialSecurityUnemployment ? String(cert.socialSecurityUnemployment) : '',
       notes: cert.notes || '',
       discrepancyNote: cert.discrepancyNote || '',
-      documentId: cert.documentId || ''
+      documentId: cert.documentId || '',
+      documentName: cert.documentName || ''
     });
     setShowCertModal(true);
   };
@@ -262,7 +265,7 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
       notes: certForm.notes.trim() || undefined,
       discrepancyNote: certForm.discrepancyNote.trim() || undefined,
       documentId: certForm.documentId || undefined,
-      documentName: linkedDoc?.fileName || (editingCert?.documentName),
+      documentName: linkedDoc?.fileName || certForm.documentName || (editingCert?.documentName),
       createdAt: editingCert ? editingCert.createdAt : new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -1544,21 +1547,101 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
                 </div>
               </div>
 
-              {/* Document Linking */}
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Zugehöriges Dokument verknüpfen</label>
-                <select
-                  value={certForm.documentId}
-                  onChange={(e) => setCertForm({ ...certForm, documentId: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Kein Dokument verknüpft</option>
-                  {data.documents.map(d => (
-                    <option key={d.id} value={d.id}>
-                      📄 {d.fileName} ({d.category})
-                    </option>
-                  ))}
-                </select>
+              {/* Direct File Upload for Lohnsteuerbescheinigung */}
+              <div className="bg-blue-50/70 p-4 rounded-2xl border border-blue-200/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-blue-900 text-xs flex items-center gap-1.5">
+                    <Upload className="w-4 h-4 text-blue-600" />
+                    <span>Lohnsteuerbescheinigung direkt hochladen (PDF, PNG, JPG)</span>
+                  </span>
+                </div>
+
+                {certForm.documentId ? (
+                  <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-blue-200">
+                    <div className="flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-blue-600" />
+                      <span className="font-medium text-slate-800 text-xs">
+                        {certForm.documentName || data.documents.find(d => d.id === certForm.documentId)?.fileName || 'Zugehöriges Dokument'}
+                      </span>
+                      <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">Verknüpft</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCertForm({ ...certForm, documentId: '', documentName: '' })}
+                      className="text-xs text-rose-600 hover:text-rose-800 font-semibold"
+                    >
+                      Entfernen / Austauschen
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-blue-300 rounded-2xl bg-white/50 hover:bg-white cursor-pointer transition">
+                    <Upload className="w-6 h-6 text-blue-500 mb-1" />
+                    <span className="font-bold text-slate-700 text-xs">Datei hierher ziehen oder auswählen</span>
+                    <span className="text-[10px] text-slate-400">Unterstützt PDF, PNG, JPG</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg"
+                      className="hidden"
+                      onChange={async (e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          const file = e.target.files[0];
+                          const reader = new FileReader();
+                          reader.onload = async (uploadEv) => {
+                            const base64 = uploadEv.target?.result as string;
+                            const docId = `doc-cert-${selectedYear}-${Date.now()}`;
+                            const newDoc: TaxDocument = {
+                              id: docId,
+                              taxYear: selectedYear,
+                              title: `Lohnsteuerbescheinigung ${certForm.employer || file.name}`,
+                              category: 'lohnsteuerbescheinigung',
+                              sectionContext: 'income',
+                              fileName: file.name,
+                              fileSize: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+                              uploadDate: new Date().toISOString().split('T')[0],
+                              mimeType: file.type || 'application/pdf',
+                              imageBase64: base64,
+                              status: 'geprüft',
+                              taxNotes: `Elektronische Lohnsteuerbescheinigung für ${selectedYear}.`
+                            };
+
+                            const updatedDocs = [newDoc, ...(data.documents || [])];
+
+                            try {
+                              const res = await fetch('/api/analyze-document', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  fileName: file.name,
+                                  fileBase64: base64,
+                                  sectionContext: 'income'
+                                })
+                              });
+                              if (res.ok) {
+                                const ocr = await res.json();
+                                newDoc.extractedData = ocr.extractedData;
+                              }
+                            } catch (err) {}
+
+                            onChange({
+                              ...data,
+                              documents: updatedDocs,
+                              lastModified: new Date().toISOString()
+                            });
+
+                            setCertForm(prev => ({
+                              ...prev,
+                              documentId: docId,
+                              documentName: file.name,
+                              grossSalary: newDoc.extractedData?.amount ? String(newDoc.extractedData.amount) : prev.grossSalary,
+                              employer: newDoc.extractedData?.partnerOrCompany && newDoc.extractedData.partnerOrCompany !== 'Aussteller lt. Beleg' ? newDoc.extractedData.partnerOrCompany : prev.employer
+                            }));
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                    />
+                  </label>
+                )}
               </div>
 
               {/* Discrepancy Note */}
@@ -1822,22 +1905,6 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
                 )}
               </div>
 
-              {/* Document Linking */}
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Zugehöriges Dokument verknüpfen</label>
-                <select
-                  value={payslipForm.documentId}
-                  onChange={(e) => setPayslipForm({ ...payslipForm, documentId: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Kein Dokument verknüpft</option>
-                  {data.documents.map(d => (
-                    <option key={d.id} value={d.id}>
-                      📄 {d.fileName} ({d.category})
-                    </option>
-                  ))}
-                </select>
-              </div>
             </div>
 
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
