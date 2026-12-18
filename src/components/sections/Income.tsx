@@ -14,6 +14,7 @@ import {
   MONTH_NAMES_DE, 
   EmployerReconciliation 
 } from '../../utils/incomeCalculations';
+import ContextualDocumentUpload from '../common/ContextualDocumentUpload';
 import { 
   Wallet, 
   Euro, 
@@ -478,6 +479,21 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
           </span>
         </div>
       </div>
+
+      {/* Direct Contextual Document Upload for Income (Lohnsteuerbescheinigung & Gehaltsabrechnungen) */}
+      <ContextualDocumentUpload
+        sectionContext="income"
+        sectionTitle="Einkünfte & Gehalt"
+        selectedYear={selectedYear}
+        data={data}
+        onChange={onChange}
+        allowedFields={[
+          { key: 'income.grossSalary', label: 'Bruttoarbeitslohn (Lohnsteuerbescheinigung)', defaultCategory: 'other' },
+          { key: 'income.wageTax', label: 'Einbehaltene Lohnsteuer', defaultCategory: 'other' },
+          { key: 'income.monthlyPayslips', label: 'Monatliche Gehaltsabrechnung', defaultCategory: 'other' },
+          { key: 'income.otherIncome', label: 'Sonstige Einnahmen / Nebeneinkünfte', defaultCategory: 'otherIncome' }
+        ]}
+      />
 
       {/* Sub Tabs Navigation */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">

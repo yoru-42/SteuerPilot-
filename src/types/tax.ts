@@ -89,6 +89,7 @@ export interface TaxDocument {
   taxYear: TaxYear;
   title: string;
   category: DocumentCategory;
+  sectionContext?: 'income' | 'expenses' | 'insurance' | 'household' | 'extraordinary' | 'specialExpenses' | 'general';
   fileName: string;
   fileSize: string;
   uploadDate: string;
@@ -100,7 +101,15 @@ export interface TaxDocument {
     partnerOrCompany?: string;
     description?: string;
     targetField?: string; // e.g. 'income.grossSalary', 'insurance.healthInsuranceSelf', etc.
+    month?: number;        // Für Gehaltsabrechnungen (1-12)
+    employer?: string;     // Für Abrechnungen und Bescheinigungen
+    multipleValues?: Array<{
+      label: string;
+      targetField: string;
+      amount: number;
+    }>;
   };
+  linkedFields?: string[]; // Felder, die mit diesem Dokument verknüpft sind
   confidence?: number;
   taxNotes?: string;
   status: 'neu' | 'geprüft' | 'übernommen';

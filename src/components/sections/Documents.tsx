@@ -21,7 +21,10 @@ import {
   AlertCircle,
   Loader2,
   Check,
-  ShieldCheck
+  ShieldCheck,
+  Search,
+  Filter,
+  Link2
 } from 'lucide-react';
 
 interface Props {
@@ -50,14 +53,27 @@ const targetFieldLabels: Record<string, string> = {
   'income.grossSalary': 'Einkommen: Bruttoarbeitslohn',
   'income.wageTax': 'Einkommen: Lohnsteuer',
   'income.otherIncome': 'Einkommen: Sonstige Einnahmen',
+  'expenses.workEquipmentCost': 'Werbungskosten: Arbeitsmittel',
+  'expenses.trainingCosts': 'Werbungskosten: Fortbildung',
+  'expenses.applicationCosts': 'Werbungskosten: Bewerbungskosten',
+  'expenses.commuteKilometers': 'Werbungskosten: Fahrtkosten / Pendler',
   'insurance.healthInsuranceSelf': 'Versicherung: Krankenversicherung',
   'insurance.careInsuranceSelf': 'Versicherung: Pflegeversicherung',
   'insurance.pensionInsurance': 'Versicherung: Rentenversicherung',
   'insurance.liabilityInsurance': 'Versicherung: Haftpflichtversicherung',
   'household.handymanCosts': 'Haushalt: Handwerkerkosten (§ 35a)',
   'household.householdServicesCosts': 'Haushalt: Haushaltsnahe Dienstleistungen',
-  'extraordinary.medicalExpenses': 'Außergewöhnliche Belastungen: Krankheitskosten',
-  'expenses.trainingCosts': 'Werbungskosten: Fortbildung'
+  'extraordinary.medicalExpenses': 'Außergewöhnliche Belastungen: Krankheitskosten'
+};
+
+const sectionContextLabels: Record<string, string> = {
+  income: 'Einkünfte',
+  expenses: 'Werbungskosten',
+  insurance: 'Versicherungen',
+  household: 'Haushalt & Handwerker',
+  extraordinary: 'Außergew. Belastungen',
+  specialExpenses: 'Sonderausgaben',
+  general: 'Allgemein'
 };
 
 export default function DocumentsSection({ selectedYear, data, onChange }: Props) {
@@ -65,6 +81,10 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
   const [reviewingDoc, setReviewingDoc] = useState<TaxDocument | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [filterSection, setFilterSection] = useState<string>('all');
+  const [filterCategory, setFilterCategory] = useState<string>('all');
+  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFiles = (files: FileList | File[]) => {
@@ -513,96 +533,199 @@ export default function DocumentsSection({ selectedYear, data, onChange }: Props
         </div>
       </div>
 
-      {/* Documents List */}
+      {/* Documents List & Filters */}
       <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-4">
-        <h3 className="text-base font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
-          <FileText className="w-5 h-5 text-indigo-600" />
-          <span>Lokales Belegarchiv Steuerjahr {selectedYear} ({data.documents.length})</span>
-        </h3>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 pb-3 gap-3">
+          <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+            <FileText className="w-5 h-5 text-indigo-600" />
+            <span>Zentrales Belegarchiv Steuerjahr {selectedYear} ({data.documents.length})</span>
+          </h3>
 
-        {data.documents.length === 0 ? (
-          <div className="text-center py-12 text-slate-400">
-            <FolderOpen className="w-12 h-12 mx-auto mb-3 opacity-40" />
-            <p className="text-sm font-semibold text-slate-600">Keine Dokumente für das Steuerjahr {selectedYear} hinterlegt</p>
-            <p className="text-xs mt-1">Laden Sie oben Belege hoch, um die lokale Offline-Analyse zu starten.</p>
+          <span className="text-xs font-semibold text-slate-500">
+            {data.documents.filter(d => d.status === 'übernommen').length} von {data.documents.length} Belegen übernommen
+          </span>
+        </div>
+
+        {/* Filter and Search Bar (Requirement 3) */}
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
+          <div className="relative flex-1">
+            <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+              <Search className="w-4 h-4" />
+            </span>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Beleg oder Aussteller suchen..."
+              className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
           </div>
-        ) : (
-          <div className="space-y-3">
-            {data.documents.map((doc) => (
-              <div
-                key={doc.id}
-                className="p-4 rounded-2xl border border-slate-100 hover:border-blue-200 transition bg-slate-50/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
-              >
-                <div className="flex items-start space-x-3.5">
-                  <div className="p-3 bg-blue-100/70 text-blue-700 rounded-xl mt-0.5">
-                    <FileText className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <h4 className="font-bold text-slate-800 text-sm">{doc.title}</h4>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
-                        {categoryLabels[doc.category] || doc.category}
-                      </span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                        doc.status === 'übernommen' 
-                          ? 'bg-emerald-100 text-emerald-800' 
-                          : doc.status === 'geprüft' 
-                          ? 'bg-indigo-100 text-indigo-800' 
-                          : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {doc.status}
-                      </span>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Filter by Section Context */}
+            <select
+              value={filterSection}
+              onChange={(e) => setFilterSection(e.target.value)}
+              className="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none"
+            >
+              <option value="all">Alle Bereiche</option>
+              <option value="income">Einkünfte</option>
+              <option value="expenses">Werbungskosten</option>
+              <option value="insurance">Versicherungen</option>
+              <option value="household">Haushalt & Handwerker</option>
+              <option value="extraordinary">Außergewöhnl. Belastungen</option>
+            </select>
+
+            {/* Filter by Category */}
+            <select
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+              className="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none"
+            >
+              <option value="all">Alle Dokumenttypen</option>
+              {Object.entries(categoryLabels).map(([catKey, catLabel]) => (
+                <option key={catKey} value={catKey}>{catLabel}</option>
+              ))}
+            </select>
+
+            {/* Filter by Status */}
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none"
+            >
+              <option value="all">Alle Status</option>
+              <option value="neu">Neu</option>
+              <option value="geprüft">Geprüft</option>
+              <option value="übernommen">Übernommen</option>
+            </select>
+          </div>
+        </div>
+
+        {/* List of Filtered Documents */}
+        {(() => {
+          const filteredDocuments = data.documents.filter(doc => {
+            if (filterSection !== 'all' && doc.sectionContext !== filterSection) return false;
+            if (filterCategory !== 'all' && doc.category !== filterCategory) return false;
+            if (filterStatus !== 'all' && doc.status !== filterStatus) return false;
+            if (searchQuery.trim() !== '') {
+              const q = searchQuery.toLowerCase();
+              return (
+                (doc.title && doc.title.toLowerCase().includes(q)) ||
+                (doc.fileName && doc.fileName.toLowerCase().includes(q)) ||
+                (doc.taxNotes && doc.taxNotes.toLowerCase().includes(q))
+              );
+            }
+            return true;
+          });
+
+          if (data.documents.length === 0) {
+            return (
+              <div className="text-center py-12 text-slate-400">
+                <FolderOpen className="w-12 h-12 mx-auto mb-3 opacity-40" />
+                <p className="text-sm font-semibold text-slate-600">Keine Dokumente für das Steuerjahr {selectedYear} hinterlegt</p>
+                <p className="text-xs mt-1">Laden Sie oben Belege hoch, um die lokale Offline-Analyse zu starten.</p>
+              </div>
+            );
+          }
+
+          if (filteredDocuments.length === 0) {
+            return (
+              <div className="text-center py-8 text-slate-400">
+                <p className="text-xs font-semibold text-slate-600">Keine Belege für die gewählten Filterkriterien gefunden.</p>
+              </div>
+            );
+          }
+
+          return (
+            <div className="space-y-3">
+              {filteredDocuments.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="p-4 rounded-2xl border border-slate-100 hover:border-blue-200 transition bg-slate-50/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+                >
+                  <div className="flex items-start space-x-3.5">
+                    <div className="p-3 bg-blue-100/70 text-blue-700 rounded-xl mt-0.5">
+                      <FileText className="w-6 h-6" />
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {doc.fileName} • {doc.fileSize} • Hochgeladen am {doc.uploadDate}
-                    </p>
-                    {doc.taxNotes && (
-                      <p className="text-xs text-indigo-700 mt-1 font-medium bg-indigo-50/80 px-2.5 py-1 rounded-lg inline-block">
-                        💡 {doc.taxNotes}
+                    <div>
+                      <div className="flex items-center space-x-2 flex-wrap gap-y-1">
+                        <h4 className="font-bold text-slate-800 text-sm">{doc.title}</h4>
+                        {doc.sectionContext && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            {sectionContextLabels[doc.sectionContext] || doc.sectionContext}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
+                          {categoryLabels[doc.category] || doc.category}
+                        </span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                          doc.status === 'übernommen' 
+                            ? 'bg-emerald-100 text-emerald-800' 
+                            : doc.status === 'geprüft' 
+                            ? 'bg-indigo-100 text-indigo-800' 
+                            : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {doc.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {doc.fileName} • {doc.fileSize} • Hochgeladen am {doc.uploadDate}
                       </p>
+                      {doc.linkedFields && doc.linkedFields.length > 0 && (
+                        <div className="flex items-center gap-1 text-[11px] text-emerald-700 font-semibold mt-1">
+                          <Link2 className="w-3 h-3 text-emerald-600" />
+                          <span>Verknüpft mit {doc.linkedFields.length} Steuerfeld{doc.linkedFields.length > 1 ? 'ern' : ''} ({doc.linkedFields.join(', ')})</span>
+                        </div>
+                      )}
+                      {doc.taxNotes && (
+                        <p className="text-xs text-indigo-700 mt-1 font-medium bg-indigo-50/80 px-2.5 py-1 rounded-lg inline-block">
+                          💡 {doc.taxNotes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-2 w-full md:w-auto justify-end">
+                    {analyzingId === doc.id ? (
+                      <div className="flex items-center space-x-2 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-xl text-xs font-medium">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Analysiere lokal...</span>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => runOfflineOcrAnalysis(doc)}
+                          className="flex items-center space-x-1 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-semibold transition"
+                          title="Erneut lokal analysieren"
+                        >
+                          <Cpu className="w-3.5 h-3.5" />
+                          <span>Neu analysieren</span>
+                        </button>
+
+                        <button
+                          onClick={() => setReviewingDoc(doc)}
+                          className="flex items-center space-x-1 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-semibold transition"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Prüfen & Zuordnen</span>
+                        </button>
+
+                        <button
+                          onClick={() => deleteDocument(doc.id)}
+                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
+                          title="Löschen"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
-
-                <div className="flex items-center space-x-2 w-full md:w-auto justify-end">
-                  {analyzingId === doc.id ? (
-                    <div className="flex items-center space-x-2 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-xl text-xs font-medium">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Analysiere lokal...</span>
-                    </div>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => runOfflineOcrAnalysis(doc)}
-                        className="flex items-center space-x-1 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-semibold transition"
-                        title="Erneut lokal analysieren"
-                      >
-                        <Cpu className="w-3.5 h-3.5" />
-                        <span>Neu analysieren</span>
-                      </button>
-
-                      <button
-                        onClick={() => setReviewingDoc(doc)}
-                        className="flex items-center space-x-1 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-semibold transition"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Prüfen</span>
-                      </button>
-
-                      <button
-                        onClick={() => deleteDocument(doc.id)}
-                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
-                        title="Löschen"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Review & Confirmation Modal */}

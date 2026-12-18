@@ -2,6 +2,7 @@ import React from 'react';
 import { YearTaxData, FieldExplanation, TaxYear, TaxEntry } from '../../types/tax';
 import InfoButton from '../InfoButton';
 import EntriesListManager from '../common/EntriesListManager';
+import ContextualDocumentUpload from '../common/ContextualDocumentUpload';
 import { HeartPulse, Euro } from 'lucide-react';
 
 interface Props {
@@ -74,6 +75,18 @@ export default function ExtraordinarySection({ data, onChange, onShowExplanation
           +{effectiveMedical.toLocaleString('de-DE')} €
         </span>
       </div>
+
+      {/* Direct Contextual Document Upload for Außergewöhnliche Belastungen */}
+      <ContextualDocumentUpload
+        sectionContext="extraordinary"
+        sectionTitle="Außergewöhnliche Belastungen & Krankheitskosten"
+        selectedYear={selectedYear}
+        data={data}
+        onChange={onChange}
+        allowedFields={[
+          { key: 'extraordinary.medicalExpenses', label: 'Krankheitskosten (Arzt, Zahnarzt, Medikamente, Brille)', defaultCategory: 'medical' }
+        ]}
+      />
 
       {/* Mehrfacherfassung Krankheitskosten */}
       <EntriesListManager

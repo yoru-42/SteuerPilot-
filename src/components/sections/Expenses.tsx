@@ -3,6 +3,7 @@ import { YearTaxData, FieldExplanation, TaxYear, TaxEntry } from '../../types/ta
 import InfoButton from '../InfoButton';
 import { calculateWerbungskosten } from '../../utils/taxCalculations';
 import EntriesListManager from '../common/EntriesListManager';
+import ContextualDocumentUpload from '../common/ContextualDocumentUpload';
 import { Briefcase, Euro, Car, Home, BookOpen, Sparkles, Laptop } from 'lucide-react';
 
 interface Props {
@@ -121,6 +122,21 @@ export default function ExpensesSection({ data, onChange, onShowExplanation, sel
             : `Ihre tatsächlichen Ausgaben (${wk.totalActual.toLocaleString('de-DE')} €) übersteigen den Pauschbetrag von ${wk.pauschbetrag.toLocaleString('de-DE')} € und werden in voller Höhe steuermindernd berücksichtigt.`}
         </p>
       </div>
+
+      {/* Direct Contextual Document Upload for Werbungskosten */}
+      <ContextualDocumentUpload
+        sectionContext="expenses"
+        sectionTitle="Werbungskosten & Beruf"
+        selectedYear={selectedYear}
+        data={data}
+        onChange={onChange}
+        allowedFields={[
+          { key: 'expenses.workEquipmentCost', label: 'Arbeitsmittel (PC, Bücher, Software)', defaultCategory: 'workEquipment' },
+          { key: 'expenses.trainingCosts', label: 'Fortbildungskosten & Seminare', defaultCategory: 'training' },
+          { key: 'expenses.applicationCosts', label: 'Bewerbungskosten', defaultCategory: 'application' },
+          { key: 'expenses.commuteKilometers', label: 'Fahrtkosten & ÖPNV-Tickets', defaultCategory: 'commute' }
+        ]}
+      />
 
       {/* 1. Weg zur Arbeit (Pendlerpauschale) */}
       <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-6">

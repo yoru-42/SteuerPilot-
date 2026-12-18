@@ -2,6 +2,7 @@ import React from 'react';
 import { YearTaxData, FieldExplanation, TaxYear, TaxEntry } from '../../types/tax';
 import InfoButton from '../InfoButton';
 import EntriesListManager from '../common/EntriesListManager';
+import ContextualDocumentUpload from '../common/ContextualDocumentUpload';
 import { ShieldCheck, Euro, HeartPulse } from 'lucide-react';
 
 interface Props {
@@ -79,6 +80,21 @@ export default function InsuranceSection({ data, onChange, onShowExplanation, se
           +{totalVorsorge.toLocaleString('de-DE')} €
         </span>
       </div>
+
+      {/* Direct Contextual Document Upload for Versicherungen */}
+      <ContextualDocumentUpload
+        sectionContext="insurance"
+        sectionTitle="Versicherungen & Vorsorge"
+        selectedYear={selectedYear}
+        data={data}
+        onChange={onChange}
+        allowedFields={[
+          { key: 'insurance.healthInsuranceSelf', label: 'Krankenversicherung (Basisbeitrag)', defaultCategory: 'insuranceHealth' },
+          { key: 'insurance.careInsuranceSelf', label: 'Pflegeversicherung', defaultCategory: 'insuranceCare' },
+          { key: 'insurance.pensionInsurance', label: 'Gesetzliche / Rürup Rentenversicherung', defaultCategory: 'insurancePension' },
+          { key: 'insurance.liabilityInsurance', label: 'Haftpflicht- & Unfallversicherung', defaultCategory: 'insuranceLiability' }
+        ]}
+      />
 
       {/* 1. Krankenversicherung */}
       <EntriesListManager

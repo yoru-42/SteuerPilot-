@@ -2,6 +2,7 @@ import React from 'react';
 import { YearTaxData, FieldExplanation, TaxYear, TaxEntry } from '../../types/tax';
 import InfoButton from '../InfoButton';
 import EntriesListManager from '../common/EntriesListManager';
+import ContextualDocumentUpload from '../common/ContextualDocumentUpload';
 import { Home, Euro, Sparkles } from 'lucide-react';
 
 interface Props {
@@ -99,6 +100,19 @@ export default function HouseholdSection({ data, onChange, onShowExplanation, se
           </div>
         </div>
       </div>
+
+      {/* Direct Contextual Document Upload for Handwerker & Haushalt */}
+      <ContextualDocumentUpload
+        sectionContext="household"
+        sectionTitle="Handwerker & haushaltsnahe Dienste"
+        selectedYear={selectedYear}
+        data={data}
+        onChange={onChange}
+        allowedFields={[
+          { key: 'household.handymanCosts', label: 'Handwerker Lohnkosten (§ 35a Abs. 3)', defaultCategory: 'handyman' },
+          { key: 'household.householdServicesCosts', label: 'Haushaltsnahe Dienstleistungen (§ 35a Abs. 2)', defaultCategory: 'householdServices' }
+        ]}
+      />
 
       {/* 1. Handwerkerrechnungen (Mehrfacherfassung) */}
       <EntriesListManager
