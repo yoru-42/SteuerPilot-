@@ -34,7 +34,8 @@ import {
   Sparkles,
   Check,
   X,
-  HelpCircle
+  HelpCircle,
+  Upload
 } from 'lucide-react';
 
 interface Props {
@@ -818,8 +819,8 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
                       : 'bg-slate-50/60 border-dashed border-slate-200 text-slate-400'
                   }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between mb-1">
                       <span className="font-black text-sm text-slate-800">{monthName}</span>
                       {hasSlips ? (
                         <div className="flex items-center gap-1">
@@ -838,7 +839,7 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
                     </div>
 
                     {hasSlips ? (
-                      <div className="space-y-1.5 py-1">
+                      <div className="space-y-1 py-0.5">
                         <div className="text-xs">
                           <span className="text-slate-400 block text-[10px]">Brutto:</span>
                           <span className="font-black text-slate-900 text-sm">
@@ -871,20 +872,103 @@ export default function IncomeSection({ data, onChange, onShowExplanation, selec
                         ))}
                       </div>
                     ) : (
-                      <div className="py-4 text-center">
-                        <Clock className="w-6 h-6 mx-auto mb-1 text-slate-300" />
-                        <span className="text-xs text-slate-400 block">Keine Abrechnung erfasst</span>
+                      <div className="py-2 text-center">
+                        <span className="text-[11px] text-slate-400 block">Noch keine Abrechnung</span>
                       </div>
                     )}
                   </div>
 
-                  <button
-                    onClick={() => openNewPayslipModal(monthNum, selectedEmployerFilter !== 'all' ? selectedEmployerFilter : undefined)}
-                    className="mt-2 text-[11px] font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100/70 p-1.5 rounded-lg transition flex items-center justify-center gap-1 w-full"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Abrechnung hinzufügen</span>
-                  </button>
+                  <div className="space-y-1.5 pt-2 border-t border-slate-100 mt-2">
+                    <label className="w-full flex items-center justify-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[11px] font-bold shadow-xs cursor-pointer transition">
+                      <Upload className="w-3 h-3" />
+                      <span>{monthName}-Datei hochladen</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg"
+                        className="hidden"
+                        onChange={async (e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            const file = e.target.files[0];
+                            const reader = new FileReader();
+                            reader.onload = async (uploadEv) => {
+                              const base64 = uploadEv.target?.result as string;
+                              
+                              // 1. Save document permanently to archive (Requirement 6)
+                              const docId = `doc-slip-${selectedYear}-${monthNum}-${Date.now()}`;
+                              const newDoc: TaxDocument = {
+                                id: docId,
+                                taxYear: selectedYear,
+                                title: `Gehaltsabrechnung ${monthName} ${selectedYear}`,
+                                category: 'gehaltsabrechnung',
+                                sectionContext: 'income',
+                                fileName: file.name,
+                                fileSize: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+                                uploadDate: new Date().toISOString().split('T')[0],
+                                mimeType: file.type || 'application/pdf',
+                                imageBase64: base64,
+                                status: 'geprüft',
+                                taxNotes: `Hochgeladen für ${monthName} ${selectedYear}.`
+                              };
+
+                              const updatedDocs = [newDoc, ...(data.documents || [])];
+
+                              // 2. Perform offline OCR analysis (Requirement 3)
+                              try {
+                                const res = await fetch('/api/analyze-document', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    fileName: file.name,
+                                    fileBase64: base64,
+                                    sectionContext: 'income'
+                                  })
+                                });
+                                if (res.ok) {
+                                  const ocr = await res.json();
+                                  newDoc.extractedData = ocr.extractedData;
+                                  newDoc.taxNotes = ocr.taxNotes;
+                                }
+                              } catch (err) {}
+
+                              // Update parent with new document
+                              onChange({
+                                ...data,
+                                documents: updatedDocs,
+                                lastModified: new Date().toISOString()
+                              });
+
+                              // 3. Open review & confirmation modal for this month (Requirement 4)
+                              // Check if document detected month differs from clicked month (Requirement 2 warning)
+                              const detectedM = newDoc.extractedData?.month;
+                              if (detectedM && detectedM !== monthNum) {
+                                alert(`⚠️ Warnung: Das Dokument enthält nach Texterkennung den Monat ${MONTH_NAMES_DE[detectedM - 1]}, wurde aber in die Karte für ${monthName} hochgeladen. Bitte prüfen Sie die Zuordnung.`);
+                              }
+
+                              openNewPayslipModal(monthNum, newDoc.extractedData?.partnerOrCompany || (allEmployers[0] || 'Arbeitgeber'));
+                              // Pre-fill amount in payslip form if extracted
+                              if (newDoc.extractedData?.amount) {
+                                setPayslipForm(prev => ({
+                                  ...prev,
+                                  month: monthNum,
+                                  grossSalary: String(newDoc.extractedData?.amount || ''),
+                                  documentId: docId
+                                }));
+                              }
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => openNewPayslipModal(monthNum, selectedEmployerFilter !== 'all' ? selectedEmployerFilter : undefined)}
+                      className="text-[10px] font-semibold text-slate-600 hover:text-blue-600 transition block text-center w-full py-0.5"
+                    >
+                      Manuell erfassen
+                    </button>
+                  </div>
                 </div>
               );
             })}
