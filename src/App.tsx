@@ -20,43 +20,45 @@ import { Plus, Calendar } from 'lucide-react';
 const STORAGE_KEY = 'steuerpilot_de_clean_data_v1';
 
 export default function App() {
-  const [taxData, setTaxData] = useState<AllTaxData>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        // Check if it has sample data "Max Mustermann" and clear if so, to ensure 100% clean start
-        let hasSample = false;
-        Object.values(parsed).forEach((yd: any) => {
-          if (yd?.personalInfo?.firstName === 'Max' && yd?.personalInfo?.lastName === 'Mustermann') {
-            hasSample = true;
-          }
-        });
-        if (!hasSample && Object.keys(parsed).length > 0) {
-          return parsed;
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load local tax data', e);
-    }
-    // Default: empty object, user creates their own tax years
-    return {};
-  });
-
-  const [selectedYear, setSelectedYear] = useState<TaxYear>(() => {
-    const keys = Object.keys(taxData) as TaxYear[];
-    return keys.length > 0 ? keys[0] : ('' as TaxYear);
-  });
-
+  const [taxData, setTaxData] = useState<AllTaxData>({} as AllTaxData);
+  const [selectedYear, setSelectedYear] = useState<TaxYear>('' as TaxYear);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [currentExplanation, setCurrentExplanation] = useState<FieldExplanation | null>(null);
-  const [showWelcomeModal, setShowWelcomeModal] = useState<boolean>(() => {
-    return Object.keys(taxData).length === 0;
-  });
-  const [newYearInput, setNewYearInput] = useState<string>('2025');
+  const [newYearInput, setNewYearInput] = useState<string>(String(new Date().getFullYear()));
+  const [isInitialized, setIsInitialized] = useState<boolean>(false);
 
-  // Save to localStorage whenever taxData changes (excluding heavy base64 images to prevent QuotaExceededError)
+  // Load initial data from server API (/api/storage/data)
   useEffect(() => {
+    fetch('/api/storage/data')
+      .then(res => res.json())
+      .then(serverData => {
+        if (serverData && typeof serverData === 'object' && Object.keys(serverData).length > 0) {
+          setTaxData(serverData);
+          const keys = Object.keys(serverData) as TaxYear[];
+          if (keys.length > 0 && !selectedYear) {
+            setSelectedYear(keys[0]);
+          }
+        }
+        setIsInitialized(true);
+      })
+      .catch(err => {
+        console.error('Failed to load server tax data, falling back to localStorage', err);
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            setTaxData(parsed);
+            const keys = Object.keys(parsed) as TaxYear[];
+            if (keys.length > 0) setSelectedYear(keys[0]);
+          }
+        } catch (e) {}
+        setIsInitialized(true);
+      });
+  }, []);
+
+  // Sync taxData to server API and localStorage whenever taxData changes
+  useEffect(() => {
+    if (!isInitialized) return;
     try {
       const lightData = JSON.parse(JSON.stringify(taxData));
       Object.keys(lightData).forEach(year => {
@@ -68,12 +70,25 @@ export default function App() {
         }
       });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lightData));
+
+      // Persist to local server API (SQLite / JSON AppData)
+      fetch('/api/storage/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(taxData)
+      }).catch(err => console.error('Failed to persist to server API', err));
     } catch (e) {
-      console.error('Failed to save local tax data', e);
+      console.error('Failed to save tax data', e);
     }
-  }, [taxData]);
+  }, [taxData, isInitialized]);
 
   const handleAddYear = (year: TaxYear) => {
+    if (!year.trim()) return;
+    if (taxData[year]) {
+      alert(`Das Steuerjahr ${year} existiert bereits.`);
+      setSelectedYear(year);
+      return;
+    }
     setTaxData(prev => ({
       ...prev,
       [year]: createEmptyYearData()
